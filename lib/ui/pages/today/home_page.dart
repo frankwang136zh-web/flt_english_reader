@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_circle_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_rounded_container.dart';
 import 'package:flutter_english_reader/ui/widgets/home/common_home_list_view.dart';
@@ -40,7 +41,14 @@ class _HomePageState extends ConsumerState<HomePage>
     AppAssets assets = AppAssets.assetsWithTheme(
       ref.watch(AppProvider.themeMode),
     );
-    return Material(color: colors.background, child: _main(colors, assets));
+    return Material(
+      color: colors.background, 
+      child: Stack(
+        children: [
+          _main(colors, assets),
+        ],
+      )
+    );
   }
 
   Widget _main(AppColors colors, AppAssets assets) {
@@ -80,20 +88,26 @@ class _HomePageState extends ConsumerState<HomePage>
             isArtLeading: true,
             tralingChild: Row(
               children: [
-                CommonOpacityButton(
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: colors.textPrimary.withAlpha(50),
-                      borderRadius: BorderRadius.circular(48/2),
-                    ),
-                    child: Icon(
-                      Icons.settings,
-                      color: colors.textPrimary,
-                    ),
-                  ),
+                CommonCircleButton(
+                  child: Icon(
+                    Icons.settings,
+                    color: colors.textPrimary,
+                  )
                 )
+                // CommonOpacityButton(
+                //   child: Container(
+                //     width: 48,
+                //     height: 48,
+                //     decoration: BoxDecoration(
+                //       color: colors.textPrimary.withAlpha(50),
+                //       borderRadius: BorderRadius.circular(48/2),
+                //     ),
+                //     child: Icon(
+                //       Icons.settings,
+                //       color: colors.textPrimary,
+                //     ),
+                //   ),
+                // )
               ],
             ),
           ),

@@ -58,21 +58,21 @@ class _MainTabPageState extends State<MainTabPage> {
   }
 }
 
-class _TabPlaceholder extends StatelessWidget {
-  const _TabPlaceholder({required this.title, this.message});
-  final String title;
-  final String? message;
+// class _TabPlaceholder extends StatelessWidget {
+//   const _TabPlaceholder({required this.title, this.message});
+//   final String title;
+//   final String? message;
 
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.headlineMedium),
-          if (message != null) ...[const SizedBox(height: 12), Text(message!)],
-        ],
-      ),
-    ),
-  );
-}
+//   @override
+//   Widget build(BuildContext context) => SafeArea(
+//     child: Center(
+//       child: Column(
+//         mainAxisSize: MainAxisSize.min,
+//         children: [
+//           Text(title, style: Theme.of(context).textTheme.headlineMedium),
+//           if (message != null) ...[const SizedBox(height: 12), Text(message!)],
+//         ],
+//       ),
+//     ),
+//   );
+// }

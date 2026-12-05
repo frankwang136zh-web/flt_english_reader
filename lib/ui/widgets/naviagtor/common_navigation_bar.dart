@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/services/common_navigator_service.dart';
 import 'package:flutter_english_reader/ui/widgets/common/art_text.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_circle_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
@@ -46,15 +48,17 @@ class _CommonNavigationBarState extends ConsumerState<CommonNavigationBar> {
             padding: .symmetric(horizontal: sizes.pageHorizontalPadding),
             child: Row(
               children: [
-                widget.backType != .none ? CommonOpacityButton(
-                  onPress: () {
+                widget.backType != .none ? CommonCircleButton(
+                  onPressed: () {
                     widget.onPressedBackButton?.call();
+                    CommonNavigatorService.instance.pop();
                   },
-                  child:  Icon(
+                  child: Icon(
                     widget.backType == .close ? Icons.close  : Icons.chevron_left_rounded,
                     color: colors.textPrimary,
-                    size: 22,
-                  )
+                    fontWeight: .w500,
+                    size: 32,
+                  ),
                 ) : Container(),
 
                 widget.leadingTitle != null ? widget.isArtLeading ? ArtText(

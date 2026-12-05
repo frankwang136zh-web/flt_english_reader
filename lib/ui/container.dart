@@ -1,3 +1,5 @@
+import 'package:flutter_english_reader/ui/widgets/common/favorite_animation_view.dart';
+import '../services/common_navigator_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/ui/main_tab_page.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -69,6 +71,8 @@ class _AppContainerState extends ConsumerState<AppContainer>
   Widget build(BuildContext context) {
     final config = ref.watch(AppProvider.config);
     return MaterialApp(
+      navigatorKey: CommonNavigatorService.instance.navigatorKey,
+      navigatorObservers: [CommonNavigatorService.instance.observer],
       title: 'English Reader',
       theme: theme(Brightness.light),
       darkTheme: theme(Brightness.dark),
@@ -86,7 +90,10 @@ class _AppContainerState extends ConsumerState<AppContainer>
         data: MediaQuery.of(
           context,
         ).copyWith(textScaler: config.fontSize.textScaler),
-        child: child!,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [child!, const FavoriteAnimationView()],
+        ),
       ),
       home: const MainTabPage(),
     );

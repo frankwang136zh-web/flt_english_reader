@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/services/common_navigator_service.dart';
+import 'package:flutter_english_reader/ui/pages/today/article_detail_page.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
 import 'package:flutter_english_reader/ui/widgets/home/article_item_view.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
@@ -67,7 +69,14 @@ class _CommonHomeListViewState extends ConsumerState<CommonHomeListView> {
               itemBuilder: (context, index) {
                 return Container(
                   margin: EdgeInsets.only(top: index != 0 ? 10 : 0),
-                  child: ArticleItemView(),
+                  child: CommonOpacityButton(
+                    onPress: () {
+                      CommonNavigatorService.instance.push(
+                        ArticleDetailPage(),
+                      );
+                    },
+                    child: ArticleItemView()
+                  ),
                 );
               },
             ),

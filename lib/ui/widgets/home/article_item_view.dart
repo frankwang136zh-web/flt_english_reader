@@ -1,3 +1,4 @@
+import 'package:flutter_english_reader/services/app_event_bus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
 import 'package:flutter_english_reader/ui/widgets/common/art_text.dart';
@@ -48,6 +49,7 @@ class _ArticleItemViewState extends ConsumerState<ArticleItemView> {
         mainAxisAlignment: .start,
         crossAxisAlignment: .start,
         children: [
+        
           CommonRoundedContainer(
             width: imageWidth,
             height: imageHeight,
@@ -58,52 +60,57 @@ class _ArticleItemViewState extends ConsumerState<ArticleItemView> {
             padding: .symmetric(horizontal: 12),
             child: Column(
               children: [
+                SizedBox(height: 8,),
                 ArtText(
-            '''Beyond 'baby brain': Pregnancy rewires mothers' grey matter for several years. That's a good thing''',
-            type: .xxlarge,
-            maxLines: 3,
-          ),
-          CommonText(
-            testContent,
-            color: colors.textSecondary,
-            type: .medium,
-            maxLines: 2,
-          ),
-          SizedBox(
-            height: 6,
-          ),
-          Row(
-            mainAxisAlignment: .center,
-            textBaseline: .alphabetic,
-            children: [
-              CommonText(
-                '259 words',
+                '''Beyond 'baby brain': Pregnancy rewires mothers' grey matter for several years. That's a good thing''',
+                lineHeight: 1.1,
                 color: colors.textPrimary,
-                fontWeight: .w500,
-                type: .medium,
+                type: .xxlarge,
+                maxLines: 3,
               ),
-              Container(
-                margin: .symmetric(horizontal: 10),
-                height: 12,
-                width: 1,
-                color: colors.textSecondary,
-              ),
-              CommonText(
-                'level · A1',
-                color: colors.textPrimary,
-                fontWeight: .w500,
-                type: .medium,
-              ),
-              Spacer(),
-              CommonOpacityButton(
-                child: Icon(
-                  Icons.favorite_border,
-                  size: 25,
-                  color: colors.textPrimary,
-                )
-              )
-            ],
-          ),
+                SizedBox(height: 5,),
+                CommonText(
+                  testContent,
+                  color: colors.textSecondary,
+                  type: .medium,
+                  maxLines: 2,
+                ),
+                SizedBox(
+                  height: 6,
+                ),
+                Row(
+                  mainAxisAlignment: .center,
+                  textBaseline: .alphabetic,
+                  children: [
+                    CommonText(
+                      '259 words',
+                      color: colors.textPrimary,
+                      fontWeight: .w500,
+                      type: .medium,
+                    ),
+                    Container(
+                      margin: .symmetric(horizontal: 10),
+                      height: 12,
+                      width: 1,
+                      color: colors.textSecondary,
+                    ),
+                    CommonText(
+                      'level · A1',
+                      color: colors.textPrimary,
+                      fontWeight: .w500,
+                      type: .medium,
+                    ),
+                    Spacer(),
+                    CommonOpacityButton(
+                      onPress: () => appEventBus.fire(const ShowFavoriteAnimationEvent()),
+                      child: Icon(
+                        Icons.favorite_border,
+                        size: 25,
+                        color: colors.textPrimary,
+                      )
+                    )
+                  ],
+                ),
               ],
             ),
           ),
