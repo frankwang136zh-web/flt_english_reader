@@ -1,0 +1,94 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_english_reader/ui/main_tab_page.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../model/enum_collections/app_language.dart';
+import '../model/reiverpod/app_config.dart';
+import '../utils/colors.dart';
+import '../utils/common_text_theme.dart';
+
+class AppContainer extends ConsumerStatefulWidget {
+  const AppContainer({super.key});
+  @override
+  ConsumerState<AppContainer> createState() => _AppContainerState();
+}
+
+class _AppContainerState extends ConsumerState<AppContainer>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => ref
+      .read(AppProvider.config.notifier)
+      .syncSystemThemeMode(
+        WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      );
+  @override
+  void didChangeLocales(List<Locale>? locales) =>
+      ref.read(AppProvider.config.notifier).syncSystemLanguage();
+
+  ThemeData theme(Brightness brightness) {
+    final colors = AppColors(brightness);
+    return ThemeData(
+      brightness: brightness,
+      fontFamily: 'MiSansVF',
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: colors.brandColor,
+        brightness: brightness,
+        surface: colors.card,
+      ),
+      scaffoldBackgroundColor: colors.background,
+      extensions: const [
+        CommonTextTheme(
+          xsmall: TextStyle(fontSize: 10),
+          small: TextStyle(fontSize: 12),
+          medium: TextStyle(fontSize: 14),
+          large: TextStyle(fontSize: 16),
+          xlarge: TextStyle(fontSize: 18),
+          xxlarge: TextStyle(fontSize: 22),
+          headline: TextStyle(fontSize: 32),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final config = ref.watch(AppProvider.config);
+    return MaterialApp(
+      title: 'English Reader',
+      theme: theme(Brightness.light),
+      darkTheme: theme(Brightness.dark),
+      themeMode: config.themeMode == Brightness.dark
+          ? ThemeMode.dark
+          : ThemeMode.light,
+      locale: config.currentLanguage.locale,
+      supportedLocales: AppLanguage.values.map((language) => language.locale),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: config.fontSize.textScaler),
+        child: child!,
+      ),
+      home: const MainTabPage(),
+    );
+  }
+}
