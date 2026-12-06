@@ -7,3 +7,15 @@ final appEventBus = EventBus();
 class ShowFavoriteAnimationEvent {
   const ShowFavoriteAnimationEvent();
 }
+
+/// 用户确认文章难度后发送，拖动滑块不会发送。
+class ArticleLevelChangedEvent {
+  final String level;
+
+  const ArticleLevelChangedEvent(this.level);
+}
+
+/// 请求全屏庆祝动画；加载或播放期间的新请求会被忽略。
+class ShowCelebrationAnimationEvent {
+  const ShowCelebrationAnimationEvent();
+}

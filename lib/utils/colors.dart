@@ -52,6 +52,7 @@ class AppColors {
 
   Color get green => const Color.fromRGBO(52, 199, 89, 1);
   Color get orange => Colors.deepOrange;
+  Color get red => Colors.red;
   Color get blue => const Color.fromRGBO(20, 123, 255, 1);
   Color get lightBlue => const Color.fromRGBO(50, 197, 255, 1);
   Color get purple => Colors.deepPurple;

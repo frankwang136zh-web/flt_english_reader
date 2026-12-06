@@ -1,3 +1,4 @@
+import 'package:flutter_english_reader/ui/widgets/common/celebration_animation_view.dart';
 import 'package:flutter_english_reader/ui/widgets/common/favorite_animation_view.dart';
 import '../services/common_navigator_service.dart';
 import 'package:flutter/material.dart';
@@ -92,7 +93,11 @@ class _AppContainerState extends ConsumerState<AppContainer>
         ).copyWith(textScaler: config.fontSize.textScaler),
         child: Stack(
           fit: StackFit.expand,
-          children: [child!, const FavoriteAnimationView()],
+          children: [
+            child!,
+            const FavoriteAnimationView(),
+            const CelebrationAnimationView(),
+          ],
         ),
       ),
       home: const MainTabPage(),

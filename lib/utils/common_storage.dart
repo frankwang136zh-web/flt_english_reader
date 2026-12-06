@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class CommonStorage {
   static const _searchHistoryKey = 'search_history_keywords';
   static const _loginUserKey = 'login_user';
+  static const _articleLevelKey = 'article_level';
 
   SharedPreferences? prefs;
 
@@ -110,6 +111,18 @@ class CommonStorage {
 
   void setCurrentLanguage(String language) {
     prefs?.setString('current_language', language);
+  }
+
+  /// 没有设置时使用 CEFR A1。
+  String currentArticleLevel() {
+    final level = prefs?.getString(_articleLevelKey);
+    return const ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].contains(level)
+        ? level!
+        : 'A1';
+  }
+
+  void setCurrentArticleLevel(String level) {
+    prefs?.setString(_articleLevelKey, level);
   }
 
   String? currentFontSize() {

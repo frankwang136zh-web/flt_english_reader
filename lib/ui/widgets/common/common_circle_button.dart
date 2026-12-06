@@ -7,10 +7,12 @@ import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 class CommonCircleButton extends ConsumerStatefulWidget {
   Widget child;
+  double size;
   Function? onPressed;
   CommonCircleButton({
     super.key,
     required this.child,
+    this.size = 48,
     this.onPressed,
   });
 
@@ -28,11 +30,13 @@ class _CommonCircleButtonState extends ConsumerState<CommonCircleButton> {
         HapticFeedback.lightImpact();
       },
       child: SizedBox(
-        width: 48,
-        height: 48,
+        width: widget.size,
+        height: widget.size,
         child: LiquidGlassLens(
           touch: const LiquidGlassTouch.flexing(
-            LiquidGlassFlex(),
+            LiquidGlassFlex(
+              tapScale: 0.2,
+            ),
           ),
           style:  LiquidGlassStyle(
             appearance: LiquidGlassAppearance(
@@ -41,7 +45,7 @@ class _CommonCircleButtonState extends ConsumerState<CommonCircleButton> {
             ),
             shape: LiquidGlassShape.roundedRectangle(
               borderWidth: 0,
-              cornerRadius: 24,
+              cornerRadius: widget.size/2,
             ),
           ),
           child: widget.child,

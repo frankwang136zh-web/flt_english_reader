@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/services/app_event_bus.dart';
+import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:lottie/lottie.dart';
 
 /// 全应用只挂载一次，位于 Navigator 上方，且不拦截点击。
@@ -47,6 +48,7 @@ class _FavoriteAnimationViewState extends State<FavoriteAnimationView>
 
   @override
   Widget build(BuildContext context) {
+    final sizes = AppSizes.of(context);
     if (!_busy) return const SizedBox.shrink();
     return IgnorePointer(
       child: Center(
@@ -54,8 +56,8 @@ class _FavoriteAnimationViewState extends State<FavoriteAnimationView>
           'assets/files/lottie_files/like_heart.lottie',
           controller: _controller,
           repeat: false,
-          width: 400,
-          height: 400,
+          width: sizes.screenWidth,
+          height: sizes.screenWidth,
           onLoaded: (composition) {
             if (!mounted || !_busy) return;
             _controller.duration = composition.duration;

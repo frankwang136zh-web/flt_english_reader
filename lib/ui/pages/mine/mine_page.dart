@@ -1,10 +1,15 @@
+import 'package:flutter_english_reader/ui/widgets/common/common_list_cell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_rounded_container.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/ui/widgets/naviagtor/common_navigation_bar.dart';
 import 'package:flutter_english_reader/utils/assets.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 class MinePage extends ConsumerStatefulWidget {
   const MinePage({super.key});
@@ -16,33 +21,130 @@ class MinePage extends ConsumerStatefulWidget {
 class _MinePageState extends ConsumerState<MinePage> {
   @override
   Widget build(BuildContext context) {
-    AppColors colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
-    AppAssets assets = AppAssets.assetsWithTheme(ref.watch(AppProvider.themeMode));
-    return Material(
-      color: colors.background,
-      child: _main(colors, assets),
+    AppColors colors = AppColors.colorWithTheme(
+      ref.watch(AppProvider.themeMode),
     );
+    AppAssets assets = AppAssets.assetsWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
+    return Material(color: colors.background, child: _main(colors, assets));
   }
 
-  Widget _main(AppColors colors , AppAssets assets) {
+  Widget _main(AppColors colors, AppAssets assets) {
     final sizes = AppSizes.of(context);
     return SizedBox(
       width: sizes.screenWidth,
       height: sizes.screenHeight,
       child: Stack(
         children: [
+          Padding(
+            padding: .symmetric(horizontal: sizes.pageHorizontalPadding),
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: sizes.safeTop + sizes.navigationBarHeight + 10,
+                  ),
+                ),
+                SliverToBoxAdapter(child: _profileSectionView(colors, false)),
+                SliverToBoxAdapter(
+                  child: CommonRoundedContainer(
+                    backgroundColor: colors.card,
+                    child: const Column(
+                      children: [
+                        CommonListCell(
+                          title: '阅读记录',
+                          icon: Icons.history_rounded,
+                        ),
+                        CommonListCell(title: '生词本', icon: Icons.book_outlined),
+                      ],
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 15)),
+                SliverToBoxAdapter(
+                  child: CommonRoundedContainer(
+                    backgroundColor: colors.card,
+                    child: const Column(
+                      children: [
+                        CommonListCell(
+                          title: '设置',
+                          icon: Icons.settings_outlined,
+                        ),
+                        CommonListCell(
+                          title: '隐私和协议',
+                          icon: Icons.info_outline_rounded,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height:
+                        sizes.safeBottom + sizes.bottomNavigationBarHeight + 30,
+                  ),
+                ),
+              ],
+            ),
+          ),
           Align(
             alignment: .topCenter,
-            child: CommonNavigationBar(
-              leadingTitle: "我的",
+            child: LiquidGlassScrollEdge(
+              height: sizes.navigationBarHeight + sizes.safeTop,
+              edge: .top,
+              color: colors.background,
             ),
-          )
+          ),
+          Align(
+            alignment: .topCenter,
+            child: CommonNavigationBar(leadingTitle: "我的"),
+          ),
         ],
       ),
     );
   }
 
-  Widget _profileSectionView() {
-    return Container();
+  Widget _profileSectionView(AppColors colors, bool hasLogin) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (hasLogin) {
+          //
+          return Container();
+        } else {
+          return Container(
+            width: constraints.maxWidth,
+            height: 220,
+            child: Column(
+              crossAxisAlignment: .start,
+              children: [
+                CommonText(
+                  "登录享有更多功能",
+                  fontWeight: .w500,
+                  color: colors.textPrimary,
+                  type: .large,
+                ),
+                SizedBox(height: 10),
+                CommonOpacityButton(
+                  child: CommonRoundedContainer(
+                    width: .infinity,
+                    height: 50,
+                    cornerRadius: 50 / 2,
+                    backgroundColor: colors.blue,
+                    alignment: .center,
+                    child: CommonText(
+                      "登录/注册",
+                      color: Colors.white,
+                      fontWeight: .w500,
+                      type: .large,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+      },
+    );
   }
 }

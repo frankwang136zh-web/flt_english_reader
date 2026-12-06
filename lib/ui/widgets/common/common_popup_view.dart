@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_english_reader/utils/sizes.dart';
 import '../../../services/common_navigator_service.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'common_rounded_container.dart';
 
-enum CommonPopupSize { half, sheet }
+enum CommonPopupSize { half, sheet, fullscreen }
 
 /// Present with [present] so the mask and panel animate independently.
 class CommonPopupView extends StatefulWidget {
@@ -81,10 +82,16 @@ class _CommonPopupViewState extends State<CommonPopupView>
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.colorWithTheme(Theme.of(context).brightness);
-    final size = MediaQuery.sizeOf(context);
+    final sizes = AppSizes.of(context);
+    final size = sizes.screenSize;
     final height = switch (widget.type) {
       CommonPopupSize.half => size.height / 2,
       CommonPopupSize.sheet => size.height / 3,
+      CommonPopupSize.fullscreen =>
+        (size.height - sizes.safeTop - sizes.navigationBarHeight).clamp(
+          0.0,
+          size.height,
+        ),
     };
     return Align(
       alignment: Alignment.bottomCenter,

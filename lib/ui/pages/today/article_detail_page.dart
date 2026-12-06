@@ -1,14 +1,13 @@
+import 'package:flutter_english_reader/model/models/home_list_article_display_model.dart';
+import 'package:flutter_english_reader/ui/widgets/article/article_detail_view.dart';
+import 'dart:ui';
+
+import 'package:flutter_english_reader/ui/widgets/common/circle_progress_view.dart';
 import 'package:flutter_english_reader/services/app_event_bus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
-import 'package:flutter_english_reader/ui/widgets/common/art_text.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_circle_button.dart';
-import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_popup_view.dart';
-import 'package:flutter_english_reader/ui/widgets/common/common_rounded_container.dart';
-import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/ui/widgets/naviagtor/common_navigation_bar.dart';
 import 'package:flutter_english_reader/utils/assets.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
@@ -17,82 +16,169 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 class ArticleDetailPage extends ConsumerStatefulWidget {
-  const ArticleDetailPage({super.key});
+  final List<HomeArticleDisplayItem> articleList;
+  final int initialIndex;
+
+  const ArticleDetailPage({
+    super.key,
+    required this.articleList,
+    this.initialIndex = 0,
+  }) : assert(articleList.length > 0),
+       assert(initialIndex >= 0 && initialIndex < articleList.length);
 
   @override
   ConsumerState<ArticleDetailPage> createState() => _ArticleDetailPageState();
 }
 
 class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
-  String title = '''Beyond 'baby brain': Pregnancy rewires mothers' grey matter for several years. That's a good thing''';
-  List<String> aritcleParagraphs = [
-    'Ever since I gave birth to my second child, I find myself wandering into rooms and forgetting why I needed to be there. I was in the middle of a task, but what that task was escapes me.',
-    '''Many new mothers will relate to my experience, I'm sure. Sleepless nights coupled with juggling all of life's other tasks can create a heavy mental load that slows down our mental cogs. But there is something fundamentally more dramatic going on in our heads during pregnancy and the months after giving birth.''',
-    '''A slew of new studies suggests that, rather than "baby brain" being a consequence of too little sleep, the brains of new mothers are rewired in ways that lasts not just months but potentially several years.  ''',
-    '''What's more, researchers increasingly believe that these drastic changes might be beneficial. Instead of making me stupider, the rewiring is thought to actually declutter my mind, helping new mothers like me bond with our infants. ''',
-  ];
-  String _selectedText = '';
-  final FlutterTts _wordTts = FlutterTts();
-  Future<void>? _ttsReady;
-  bool _startingWordSpeech = false;
+  final CircleProgressController _readingProgress = CircleProgressController();
+  late final PageController _pageController;
+  late int _currentIndex;
 
-  Future<void> _configureWordTts() async {
-    await _wordTts.setLanguage('en-US');
-    await _wordTts.setSpeechRate(0.45);
-    await _wordTts.setVolume(1);
-    await _wordTts.setPitch(1);
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-      await _wordTts.setSharedInstance(true);
-      await _wordTts.setIosAudioCategory(
-        IosTextToSpeechAudioCategory.playback,
-        [IosTextToSpeechAudioCategoryOptions.duckOthers],
-      );
-    }
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: _currentIndex);
   }
 
-  Future<void> _speakWord(String word) async {
-    final text = word.trim();
-    if (text.isEmpty || _startingWordSpeech) return;
-    _startingWordSpeech = true;
-    try {
-      await (_ttsReady ??= _configureWordTts());
-      if (!mounted) return;
-      await _wordTts.stop();
-      if (!mounted) return;
-      await _wordTts.speak(text);
-    } catch (error) {
-      _ttsReady = null;
-      debugPrint('Word TTS failed: $error');
-    } finally {
-      _startingWordSpeech = false;
-    }
+  void _onPageChanged(int index) {
+    if (_currentIndex == index) return;
+    _readingProgress.reset(animated: true);
+    setState(() => _currentIndex = index);
+  }
+
+  void _switchPage(int delta) {
+    if (!_pageController.hasClients) return;
+    final target = _currentIndex + delta;
+    if (target < 0 || target >= widget.articleList.length) return;
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
   void dispose() {
-    _wordTts.stop();
+    _pageController.dispose();
+    _readingProgress.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    AppColors colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
-    AppAssets assets = AppAssets.assetsWithTheme(ref.watch(AppProvider.themeMode));
+    AppColors colors = AppColors.colorWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
+    AppAssets assets = AppAssets.assetsWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
+    final sizes = AppSizes.of(context);
     return Material(
-      color: colors.background,
-      child: _main(colors, assets)
+      color: colors.card,
+      child: Stack(
+        children: [
+          _main(colors, assets),
+          Align(
+            alignment: .bottomCenter,
+            child: Padding(
+              padding: .only(
+                left: sizes.pageHorizontalPadding,
+                right: sizes.pageHorizontalPadding,
+                bottom: sizes.safeBottom + 10,
+              ),
+              child: Row(
+                spacing: 15,
+                children: [
+                  _readingProgreesIndicator(),
+                  Spacer(),
+                  if (_currentIndex > 0)
+                    CommonCircleButton(
+                      onPressed: () => _switchPage(-1),
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        color: colors.textPrimary,
+                        fontWeight: .bold,
+                        size: 28,
+                      ),
+                    ),
+                  if (_currentIndex < widget.articleList.length - 1)
+                    CommonCircleButton(
+                      onPressed: () => _switchPage(1),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.textPrimary,
+                        fontWeight: .bold,
+                        size: 28,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _readingProgreesIndicator() {
+    final colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
+    return SizedBox.square(
+      dimension: 48,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipOval(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              child: ColoredBox(color: colors.card.withValues(alpha: 0.65)),
+            ),
+          ),
+          // 圆环是模糊层的兄弟节点，绘制在其上方。
+          IgnorePointer(
+            child: CircleProgressView(
+              controller: _readingProgress,
+              radius: 24,
+              strokeWidth: 4,
+              backgroundColor: colors.textPrimary.withValues(alpha: 0.1),
+              activeColor: colors.green,
+              // 滚动本身已逐帧变化，直接跟随，避免重复插值导致滞后。
+              duration: Duration.zero,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _main(AppColors colors, AppAssets assets) {
     final sizes = AppSizes.of(context);
-    return Container(
+    return SizedBox(
       width: sizes.screenWidth,
       height: sizes.screenHeight,
       child: Stack(
         children: [
-          CustomScrollView(
-            slivers: _getSlivers(colors, assets),
+          ScrollConfiguration(
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(overscroll: false),
+            child: PageView.builder(
+              controller: _pageController,
+              physics: const ClampingScrollPhysics(),
+              onPageChanged: _onPageChanged,
+              itemCount: widget.articleList.length,
+              itemBuilder: (context, index) => ArticleDetailView(
+                key: ValueKey(index),
+                articleModel: widget.articleList[index].articleInfo,
+                isActive: index == _currentIndex,
+                onProgressChanged: (progress) {
+                  if (mounted && index == _currentIndex) {
+                    _readingProgress.updateProgress(progress);
+                  }
+                },
+              ),
+            ),
           ),
           Align(
             alignment: .topCenter,
@@ -122,282 +208,25 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                     ),
                   ),
                   CommonCircleButton(
-                    onPressed: () => appEventBus.fire(const ShowFavoriteAnimationEvent()),
+                    onPressed: () =>
+                        appEventBus.fire(const ShowFavoriteAnimationEvent()),
                     child: Icon(
-                        Icons.favorite_border,
-                        color: colors.textPrimary,
-                        fontWeight: .w500,
-                        size: 22,
-                      )
-                  )
+                      Icons.favorite_border,
+                      color: colors.textPrimary,
+                      fontWeight: .w500,
+                      size: 22,
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
         ],
-      )
-    );
-  }
-
-  List<Widget> _getSlivers(AppColors colors, AppAssets assets) {
-    final sizes = AppSizes.of(context);
-    List<Widget> list = [];
-    list.add(
-      SliverToBoxAdapter(
-        child: SizedBox(
-          height: sizes.navigationBarHeight + sizes.safeTop + 10,
-        ),
-      )
-    );
-    list.add(
-      SliverToBoxAdapter(
-        child: _articleTitleSection(colors, assets),
-      )
-    );
-    aritcleParagraphs.map((el) => {
-      list.add(SliverToBoxAdapter(
-        child: _articleParagraphView(colors, assets, content: el),
-      ))
-    }).toList();
-    list.add(
-      SliverToBoxAdapter(
-        child: SizedBox(height: sizes.safeBottom + 15,),
-      )
-    );
-    return list;
-  }
-
-  Widget _articleTitleSection(AppColors colors, AppAssets assets) {
-    final sizes = AppSizes.of(context);
-    double imageWidth = sizes.screenWidth - sizes.pageHorizontalPadding * 2;
-    double imageHeight = imageWidth * 0.6;
-    return LayoutBuilder(
-      builder:(context, constraints){
-        return Container(
-          padding: .symmetric(horizontal: sizes.pageHorizontalPadding),
-          child: Column(
-            children: [
-              CommonRoundedContainer(
-                width: imageWidth,
-                height: imageHeight,
-                cornerRadius: 16,
-                backgroundColor: colors.textPrimary.withAlpha(20),
-              ),
-              SizedBox(
-                height: 10,
-              ),
-              SelectionArea(
-                child: ArtText(
-                  title,
-                  maxLines: 10,
-                  color: colors.textPrimary,
-                  fontWeight: .w500,
-                  lineHeight: 1.2,
-                  type: .xxlarge,
-                ),
-                contextMenuBuilder: (context, selectableState) {
-                  return AdaptiveTextSelectionToolbar.buttonItems(
-                    anchors: selectableState.contextMenuAnchors,
-                    buttonItems: [
-                      ...selectableState.contextMenuButtonItems,
-                      ContextMenuButtonItem(
-                        label: '翻译',
-                        onPressed: () {
-                          ContextMenuController.removeAny();
-                          // 使用 selectedText 执行翻译
-                        },
-                      ),
-                    ],
-                  );
-                },
-              ),
-              
-              SizedBox(
-                height: 12,
-              ),
-              Row(
-                  mainAxisAlignment: .center,
-                  textBaseline: .alphabetic,
-                  children: [
-                    CommonText(
-                      '259 words',
-                      color: colors.textPrimary,
-                      fontWeight: .w500,
-                      type: .medium,
-                    ),
-                    Spacer(),
-                    CommonText(
-                      'level · A1',
-                      color: colors.textPrimary,
-                      fontWeight: .w500,
-                      type: .medium,
-                    ),
-                  ],
-                ),
-                Container(
-                  margin: .only(top: 15),
-                  height: 1,
-                  width: .infinity,
-                  color: colors.textPrimary.withAlpha(10),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _articleParagraphView(AppColors color, AppAssets assets, {required String content}) {
-    final sizes = AppSizes.of(context);
-    return Container(
-      width: sizes.screenWidth - sizes.pageHorizontalPadding * 2,
-      margin: EdgeInsets.only(
-        top: 10,
-        left: sizes.pageHorizontalPadding,
-        right: sizes.pageHorizontalPadding,
       ),
-      child: SelectionArea(
-        child: CommonText(
-          content,
-          color: color.textPrimary,
-          fontWeight: .w300,
-          maxLines: 999,
-          type: .large,
-        ),
-        onSelectionChanged: (value) {
-          setState(() {
-            _selectedText = value?.plainText ?? '';
-          });
-        },
-        contextMenuBuilder: (context, selectableState) {
-          return AdaptiveTextSelectionToolbar.buttonItems(
-            anchors: selectableState.contextMenuAnchors,
-            buttonItems: [
-              ...selectableState.contextMenuButtonItems,
-              ContextMenuButtonItem(
-                label: '翻译',
-                onPressed: () {
-                  ContextMenuController.removeAny();
-                  // 使用 selectedText 执行翻译
-                  _onPressedTranslateMenu(_selectedText, color);
-                },
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  void _onPressedTranslateMenu(String word, AppColors colors) async {
-    final capitalized = word.isEmpty
-    ? word
-    : word[0].toUpperCase() + word.substring(1);
-    await CommonPopupView.present(
-      Container(
-        margin: EdgeInsets.only(top: 45),
-        padding: .symmetric(horizontal: 20),
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  CommonText(
-                    '翻译',
-                    color: colors.textPrimary,
-                    fontWeight: .w400,
-                    type: .xlarge,
-                  ),
-                  Spacer(),
-                  CommonOpacityButton(
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.book_outlined,
-                          color: colors.textPrimary,
-                          fontWeight: .w400,
-                          size: 25,
-                        ),
-                      ],
-                    )
-                  )
-                ],
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 15,
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  CommonText(
-                    capitalized,
-                    color: colors.textPrimary,
-                    fontWeight: .bold,
-                    type: .headline,
-                    enableTextScaling: false,
-                  ),
-                  Spacer(),
-                  CommonOpacityButton(
-                    onPress: () => _speakWord(word),
-                    child: Icon(
-                      Icons.play_circle_rounded,
-                      color: colors.green,
-                      fontWeight: .bold,
-                      size: 38,
-                    ),
-                  ),
-
-                ],
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _wordTypeSectionView(colors, type: 'n.', translate: '名词占位，可能有多个翻译'),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: 10,),
-            ),
-            SliverToBoxAdapter(
-              child: _wordTypeSectionView(colors, type: 'adj.', translate: '形容词占位，可能有多个翻译'),
-            ),
-          ],
-        ),
-      ),
-      type: .half
-    );
-    await _wordTts.stop();
-  }
-
-  Widget _wordTypeSectionView(AppColors colors, {required String type, required String translate}) {
-    return Column(
-      spacing: 5,
-      crossAxisAlignment: .start,
-      children: [
-        CommonText(
-          type,
-          color: colors.blue,
-          fontWeight: .normal,
-          type: .medium,
-        ),
-        CommonText(
-          translate,
-          color: colors.textPrimary,
-          fontWeight: .normal,
-          type: .large,
-        ),
-      ],
     );
   }
 
   void _onPressedSettingButton() {
-    CommonPopupView.present(
-      Container(
-        color: Colors.amber,
-      ),
-      type: .half,
-    );
+    CommonPopupView.present(Container(color: Colors.amber), type: .half);
   }
 }

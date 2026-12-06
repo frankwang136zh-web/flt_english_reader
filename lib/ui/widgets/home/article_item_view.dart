@@ -1,3 +1,4 @@
+import 'package:flutter_english_reader/model/models/article_model.dart';
 import 'package:flutter_english_reader/services/app_event_bus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
@@ -10,10 +11,10 @@ import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ArticleItemView extends ConsumerStatefulWidget {
-  bool showDivider;
+  final ArticleModel articleModel;
   ArticleItemView({
     super.key,
-    this.showDivider = true,
+    required this.articleModel,
   });
 
   @override
@@ -55,14 +56,19 @@ class _ArticleItemViewState extends ConsumerState<ArticleItemView> {
             height: imageHeight,
             cornerRadius: 0,
             backgroundColor: colors.textPrimary.withAlpha(20),
+            child: Image.network(
+              widget.articleModel.posterLandscape,
+              fit: .cover,
+            ),
           ),
           Padding(
             padding: .symmetric(horizontal: 12),
             child: Column(
+              crossAxisAlignment: .start,
               children: [
                 SizedBox(height: 8,),
                 ArtText(
-                '''Beyond 'baby brain': Pregnancy rewires mothers' grey matter for several years. That's a good thing''',
+                widget.articleModel.title,
                 lineHeight: 1.1,
                 color: colors.textPrimary,
                 type: .xxlarge,
@@ -70,7 +76,7 @@ class _ArticleItemViewState extends ConsumerState<ArticleItemView> {
               ),
                 SizedBox(height: 5,),
                 CommonText(
-                  testContent,
+                  widget.articleModel.content,
                   color: colors.textSecondary,
                   type: .medium,
                   maxLines: 2,
@@ -83,7 +89,7 @@ class _ArticleItemViewState extends ConsumerState<ArticleItemView> {
                   textBaseline: .alphabetic,
                   children: [
                     CommonText(
-                      '259 words',
+                      '${widget.articleModel.totalWords} words',
                       color: colors.textPrimary,
                       fontWeight: .w500,
                       type: .medium,
@@ -95,7 +101,7 @@ class _ArticleItemViewState extends ConsumerState<ArticleItemView> {
                       color: colors.textSecondary,
                     ),
                     CommonText(
-                      'level · A1',
+                      'level · ${widget.articleModel.level}',
                       color: colors.textPrimary,
                       fontWeight: .w500,
                       type: .medium,

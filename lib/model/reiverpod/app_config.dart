@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_english_reader/model/models/user_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_english_reader/model/enum_collections/app_font_size.dart';
 import 'package:flutter_english_reader/model/enum_collections/app_language.dart';
@@ -98,6 +101,29 @@ class AppConfigStateNotifier extends StateNotifier<AppConfigState> {
       ..setCurrentLanguage(currentLanguage.storageKey)
       ..setIsFllowSystemLanguage(false);
   }
+  //传入登录之后返回的token
+  void setUserInfo(UserModel userModel, String utoken) {
+    //把token存入本地，再给provider持有
+    CommonStorage.getInstance().setLoginUser(jsonEncode(userModel.toJson()));
+  }
+
+  void updateLoginStatus() {
+    
+  }
+
+  UserModel? _getUserModelFromStorage() {
+    final ustr =  CommonStorage.getInstance().loginUser();
+    if(ustr != null) {
+      try {
+        final ujson = jsonDecode(ustr) as Map<String, dynamic>;
+        return UserModel.fromJson(ujson);
+      } catch (e) {
+        return null;
+      }
+    } else {
+      return null;
+    }
+  }
 
   void updateFollowSystemLanguage(bool followSystem) {
     if (followSystem == state.isFollowSystemLanguage) return;
@@ -124,7 +150,10 @@ class AppConfigState extends Equatable {
   final bool allowCellularData;
   final bool hapticFeedback;
   final bool isFollowSystemLanguage;
+
   final AppLanguage currentLanguage;
+
+  final bool hasLogin;
 
   const AppConfigState(
     this.themeMode,
@@ -134,6 +163,7 @@ class AppConfigState extends Equatable {
     this.hapticFeedback,
     this.isFollowSystemLanguage,
     this.currentLanguage,
+    this.hasLogin,
   );
 
   const AppConfigState.create({
@@ -144,6 +174,7 @@ class AppConfigState extends Equatable {
     required this.hapticFeedback,
     required this.isFollowSystemLanguage,
     required this.currentLanguage,
+    required this.hasLogin,
   });
 
   factory AppConfigState.creatDefault() {
@@ -163,6 +194,8 @@ class AppConfigState extends Equatable {
       currentLanguage: storage.isFllowSystemLanguage()
           ? AppLanguage.fromSystem()
           : AppLanguage.fromStorage(storage.currentLanguage()),
+          //TODO: 
+      hasLogin: false,
     );
   }
 
@@ -174,6 +207,7 @@ class AppConfigState extends Equatable {
     bool? hapticFeedback,
     bool? isFollowSystemLanguage,
     AppLanguage? currentLanguage,
+    bool? hasLogin,
   }) {
     return AppConfigState(
       themeMode ?? this.themeMode,
@@ -183,6 +217,7 @@ class AppConfigState extends Equatable {
       hapticFeedback ?? this.hapticFeedback,
       isFollowSystemLanguage ?? this.isFollowSystemLanguage,
       currentLanguage ?? this.currentLanguage,
+      hasLogin ?? this.hasLogin,
     );
   }
 
@@ -195,5 +230,6 @@ class AppConfigState extends Equatable {
     hapticFeedback,
     isFollowSystemLanguage,
     currentLanguage,
+    hasLogin,
   ];
 }

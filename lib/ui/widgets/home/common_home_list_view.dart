@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_english_reader/model/models/home_list_article_display_model.dart';
 import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
 import 'package:flutter_english_reader/services/common_navigator_service.dart';
 import 'package:flutter_english_reader/ui/pages/today/article_detail_page.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_scale_button.dart';
 import 'package:flutter_english_reader/ui/widgets/home/article_item_view.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CommonHomeListView extends ConsumerStatefulWidget {
-  const CommonHomeListView({super.key});
+  final List<HomeArticleDisplayItem> listData;
+  const CommonHomeListView({super.key, required this.listData});
 
   @override
   ConsumerState<CommonHomeListView> createState() => _CommonHomeListViewState();
@@ -51,7 +54,9 @@ class _CommonHomeListViewState extends ConsumerState<CommonHomeListView> {
   @override
   Widget build(BuildContext context) {
     final sizes = AppSizes.of(context);
-    AppColors colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
+    AppColors colors = AppColors.colorWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         return Stack(
@@ -65,17 +70,23 @@ class _CommonHomeListViewState extends ConsumerState<CommonHomeListView> {
                 top: 10,
                 bottom: sizes.safeBottom + sizes.bottomNavigationBarHeight + 10,
               ),
-              itemCount: 5,
+              itemCount: widget.listData.length,
               itemBuilder: (context, index) {
+                final displayArticle = widget.listData[index];
                 return Container(
                   margin: EdgeInsets.only(top: index != 0 ? 10 : 0),
-                  child: CommonOpacityButton(
+                  child: CommonScaleButton(
                     onPress: () {
                       CommonNavigatorService.instance.push(
-                        ArticleDetailPage(),
+                        ArticleDetailPage(
+                          articleList: widget.listData,
+                          initialIndex: index,
+                        ),
                       );
                     },
-                    child: ArticleItemView()
+                    child: ArticleItemView(
+                      articleModel: displayArticle.articleInfo,
+                    ),
                   ),
                 );
               },
@@ -104,15 +115,21 @@ class _CommonHomeListViewState extends ConsumerState<CommonHomeListView> {
                 child: CommonOpacityButton(
                   onPress: _scrollToTop,
                   child: Container(
-                    margin: .only(right: 10, bottom: sizes.safeBottom + 10 + sizes.bottomNavigationBarHeight),
+                    margin: .only(
+                      right: 10,
+                      bottom:
+                          sizes.safeBottom +
+                          10 +
+                          sizes.bottomNavigationBarHeight,
+                    ),
                     width: 60,
                     height: 60,
                     decoration: BoxDecoration(
                       color: colors.card,
-                      borderRadius: BorderRadius.circular(60/2),
+                      borderRadius: BorderRadius.circular(60 / 2),
                       border: Border.all(
                         color: colors.textSecondary.withAlpha(50),
-                      )
+                      ),
                     ),
                     child: Icon(
                       Icons.arrow_upward_rounded,
