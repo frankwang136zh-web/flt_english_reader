@@ -115,24 +115,6 @@ class _MinePageState extends ConsumerState<MinePage> {
                     ),
                   ),
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: 15)),
-                SliverToBoxAdapter(
-                  child: CommonRoundedContainer(
-                    backgroundColor: colors.card,
-                    child: const Column(
-                      children: [
-                        CommonListCell(
-                          title: '设置',
-                          icon: Icons.settings_outlined,
-                        ),
-                        CommonListCell(
-                          title: '隐私和协议',
-                          icon: Icons.info_outline_rounded,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
                 SliverToBoxAdapter(
                   child: SizedBox(
                     height:
