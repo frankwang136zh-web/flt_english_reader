@@ -16,15 +16,16 @@ class SearchPage extends ConsumerStatefulWidget {
 class _SearchPageState extends ConsumerState<SearchPage> {
   @override
   Widget build(BuildContext context) {
-    AppColors colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
-    AppAssets assets = AppAssets.assetsWithTheme(ref.watch(AppProvider.themeMode));
-    return Material(
-      color: colors.background,
-      child: _main(colors, assets),
+    AppColors colors = AppColors.colorWithTheme(
+      ref.watch(AppProvider.themeMode),
     );
+    AppAssets assets = AppAssets.assetsWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
+    return Material(color: colors.background, child: _main(colors, assets));
   }
 
-  Widget _main(AppColors colors , AppAssets assets) {
+  Widget _main(AppColors colors, AppAssets assets) {
     final sizes = AppSizes.of(context);
     return SizedBox(
       width: sizes.screenWidth,
@@ -33,13 +34,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           Align(
             alignment: .topCenter,
-            child: CommonNavigationBar(
-              leadingTitle: "搜索",
-            ),
-          )
+            child: CommonNavigationBar(leadingTitle: "搜索"),
+          ),
         ],
       ),
     );
   }
-
 }

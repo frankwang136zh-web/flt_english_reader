@@ -23,7 +23,9 @@ class CommonCircleButton extends ConsumerStatefulWidget {
 class _CommonCircleButtonState extends ConsumerState<CommonCircleButton> {
   @override
   Widget build(BuildContext context) {
-    AppColors colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
+    AppColors colors = AppColors.colorWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
     return GestureDetector(
       onTap: () {
         widget.onPressed?.call();
@@ -33,19 +35,15 @@ class _CommonCircleButtonState extends ConsumerState<CommonCircleButton> {
         width: widget.size,
         height: widget.size,
         child: LiquidGlassLens(
-          touch: const LiquidGlassTouch.flexing(
-            LiquidGlassFlex(
-              tapScale: 0.2,
-            ),
-          ),
-          style:  LiquidGlassStyle(
+          touch: const LiquidGlassTouch.flexing(LiquidGlassFlex(tapScale: 0.2)),
+          style: LiquidGlassStyle(
             appearance: LiquidGlassAppearance(
               blur: LiquidGlassBlur(sigmaX: 5, sigmaY: 5),
               color: colors.textPrimary.withAlpha(20),
             ),
             shape: LiquidGlassShape.roundedRectangle(
               borderWidth: 0,
-              cornerRadius: widget.size/2,
+              cornerRadius: widget.size / 2,
             ),
           ),
           child: widget.child,

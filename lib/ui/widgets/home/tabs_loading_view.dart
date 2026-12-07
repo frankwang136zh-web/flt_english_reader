@@ -16,15 +16,17 @@ class TabsLoadingView extends ConsumerStatefulWidget {
 class _TabsLoadingViewState extends ConsumerState<TabsLoadingView> {
   @override
   Widget build(BuildContext context) {
-    AppColors colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
+    AppColors colors = AppColors.colorWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
     return Shimmer.fromColors(
-      baseColor: colors.textPrimary.withAlpha(40), 
+      baseColor: colors.textPrimary.withAlpha(40),
       highlightColor: colors.background,
-      child: _headerTabLoadingView(colors), 
+      child: _headerTabLoadingView(colors),
     );
   }
 
-    Widget _headerTabLoadingView(AppColors colors) {
+  Widget _headerTabLoadingView(AppColors colors) {
     final sizes = AppSizes.of(context);
     final width = (sizes.screenWidth - sizes.pageHorizontalPadding - 40) / 5;
     final height = sizes.tabBarHeight - 10;
@@ -48,5 +50,4 @@ class _TabsLoadingViewState extends ConsumerState<TabsLoadingView> {
       child: Wrap(spacing: 10, children: placeholderList),
     );
   }
-
 }

@@ -7,11 +7,9 @@ import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-enum NavigationBarBackType {
-  close,
-  back,
-  none,
-}
+
+enum NavigationBarBackType { close, back, none }
+
 class CommonNavigationBar extends ConsumerStatefulWidget {
   final String? leadingTitle;
   final String? centerTitle;
@@ -30,14 +28,17 @@ class CommonNavigationBar extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CommonNavigationBar> createState() => _CommonNavigationBarState();
+  ConsumerState<CommonNavigationBar> createState() =>
+      _CommonNavigationBarState();
 }
 
 class _CommonNavigationBarState extends ConsumerState<CommonNavigationBar> {
   @override
   Widget build(BuildContext context) {
     final sizes = AppSizes.of(context);
-    AppColors colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
+    AppColors colors = AppColors.colorWithTheme(
+      ref.watch(AppProvider.themeMode),
+    );
     return SizedBox(
       width: sizes.screenWidth,
       height: sizes.navigationBarHeight + sizes.safeTop,
@@ -50,55 +51,64 @@ class _CommonNavigationBarState extends ConsumerState<CommonNavigationBar> {
               children: [
                 Row(
                   children: [
-                    widget.backType != .none ? CommonCircleButton(
-                      onPressed: () {
-                        widget.onPressedBackButton?.call();
-                        CommonNavigatorService.instance.pop();
-                      },
-                      child: Icon(
-                        widget.backType == .close ? Icons.close  : Icons.chevron_left_rounded,
-                        color: colors.textPrimary,
-                        fontWeight: .w500,
-                        size: 32,
-                      ),
-                    ) : Container(),
+                    widget.backType != .none
+                        ? CommonCircleButton(
+                            onPressed: () {
+                              widget.onPressedBackButton?.call();
+                              CommonNavigatorService.instance.pop();
+                            },
+                            child: Icon(
+                              widget.backType == .close
+                                  ? Icons.close
+                                  : Icons.chevron_left_rounded,
+                              color: colors.textPrimary,
+                              fontWeight: .w500,
+                              size: 32,
+                            ),
+                          )
+                        : Container(),
 
-                    widget.leadingTitle != null ? widget.isArtLeading ? ArtText(
-                      widget.leadingTitle ?? '',
-                      color: colors.textPrimary,
-                      fontWeight: .w600,
-                      type: .headline,
-                      enableTextScaling: false,
-                    ) : CommonText(
-                      widget.leadingTitle ?? '',
-                      color: colors.textPrimary,
-                      fontWeight: .w600,
-                      type: .headline,
-                      enableTextScaling: false,
-                    ) : Container(),
+                    widget.leadingTitle != null
+                        ? widget.isArtLeading
+                              ? ArtText(
+                                  widget.leadingTitle ?? '',
+                                  color: colors.textPrimary,
+                                  fontWeight: .w600,
+                                  type: .headline,
+                                  enableTextScaling: false,
+                                )
+                              : CommonText(
+                                  widget.leadingTitle ?? '',
+                                  color: colors.textPrimary,
+                                  fontWeight: .w600,
+                                  type: .headline,
+                                  enableTextScaling: false,
+                                )
+                        : Container(),
                     Spacer(),
                     widget.tralingChild ?? Container(),
-
                   ],
                 ),
                 Align(
-                  child: widget.centerTitle != null ? Container(
-                    height: sizes.navigationBarHeight,
-                    alignment: .center,
-                    // padding: .only(top: sizes.safeTop),
-                    child: CommonText(
-                      widget.centerTitle ?? '',
-                      color: colors.textPrimary,
-                      fontWeight: .w500,
-                      type: .xlarge,
-                    ),
-                  ) : Container(),
+                  child: widget.centerTitle != null
+                      ? Container(
+                          height: sizes.navigationBarHeight,
+                          alignment: .center,
+                          // padding: .only(top: sizes.safeTop),
+                          child: CommonText(
+                            widget.centerTitle ?? '',
+                            color: colors.textPrimary,
+                            fontWeight: .w500,
+                            type: .xlarge,
+                          ),
+                        )
+                      : Container(),
                 ),
               ],
             ),
-          )
+          ),
         ],
-      )
+      ),
     );
   }
 }
