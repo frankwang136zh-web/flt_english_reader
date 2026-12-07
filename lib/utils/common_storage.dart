@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class CommonStorage {
@@ -6,6 +8,18 @@ class CommonStorage {
   static const _articleLevelKey = 'article_level';
 
   SharedPreferences? prefs;
+  final ValueNotifier<int> ownerChanges = ValueNotifier(0);
+
+  String currentOwnerId() {
+    final saved = loginUser();
+    if (saved != null) {
+      try {
+        final id = (jsonDecode(saved) as Map<String, dynamic>)['userId'];
+        if (id is String && id.trim().isNotEmpty) return id;
+      } catch (_) {}
+    }
+    return 'guest:local';
+  }
 
   CommonStorage._() {
     init();
@@ -144,6 +158,7 @@ class CommonStorage {
     } else {
       prefs?.setString(_loginUserKey, userJson);
     }
+    ownerChanges.value++;
   }
 
   bool isFollowSystemDarkMode() {

@@ -1,6 +1,6 @@
 import 'dart:math';
 import '../../../model/enum_collections/app_tab_navigator.dart';
-import '../../../model/reiverpod/app_config.dart';
+import '../../../model/riverpods/app_config.dart';
 import '../../../utils/colors.dart';
 import '../../../utils/sizes.dart';
 import '../common/common_rounded_container.dart';
@@ -166,40 +166,83 @@ class _CommonBottomNavigatorState extends ConsumerState<CommonBottomNavigator> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    _scheduleMeasurements();
-    final sizes = AppSizes.of(context);
-    final colors = AppColors.colorWithTheme(
-      ref.watch(AppProvider.config).themeMode,
-    );
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      _scheduleMeasurements();
+      final sizes = AppSizes.of(context);
+      final colors = AppColors.colorWithTheme(
+        ref.watch(AppProvider.config).themeMode,
+      );
 
-    final compactTabWidth = _compactTabWidth;
-    final availableWidth = max(
-      compactTabWidth + _itemGap + _searchModeHeight,
-      min(sizes.screenWidth, sizes.maxBottomBarWidth) - 40,
-    );
-    final searchWidth = _isSearchMode
-        ? max(_searchModeHeight, availableWidth - compactTabWidth - _itemGap)
-        : sizes.bottomNavigationBarHeight;
-    return SizedBox(
-      width: min(sizes.screenWidth, sizes.maxBottomBarWidth),
-      height: sizes.bottomNavigationBarHeight,
-      child: Center(
-        child: AnimatedSize(
-          duration: _searchAnimationDuration,
-          curve: Curves.easeInOutCubic,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _mainTabsContainer(colors, sizes, compactWidth: compactTabWidth),
-              const SizedBox(width: _itemGap),
-              _searchContainer(colors, sizes, width: searchWidth),
-            ],
+      final barWidth = min(
+        constraints.maxWidth,
+        min(sizes.screenWidth, sizes.maxBottomBarWidth),
+      );
+      final compactTabWidth = _compactTabWidth;
+      final availableWidth = max(
+        compactTabWidth + _itemGap + _searchModeHeight,
+        barWidth - 40,
+      );
+      final searchContentWidth = max(
+        _searchModeHeight,
+        availableWidth - compactTabWidth - _itemGap,
+      );
+      return SizedBox(
+        width: barWidth,
+        height: sizes.bottomNavigationBarHeight,
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: _isSearchMode ? 1.0 : 0.0),
+            duration: _searchAnimationDuration,
+            curve: Curves.easeInOutCubic,
+            builder: (context, progress, _) {
+              // 共用一个进度计算两个宽度，避免独立隐式动画在中间帧超出总宽。
+              final normalMainWidth = min(
+                _mainTabsWidth,
+                barWidth - _itemGap - sizes.bottomNavigationBarHeight,
+              );
+              final mainWidth =
+                  normalMainWidth +
+                  (compactTabWidth - normalMainWidth) * progress;
+              final currentSearchWidth =
+                  sizes.bottomNavigationBarHeight +
+                  (searchContentWidth - sizes.bottomNavigationBarHeight) *
+                      progress;
+              final height =
+                  sizes.bottomNavigationBarHeight +
+                  (_searchModeHeight - sizes.bottomNavigationBarHeight) *
+                      progress;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: mainWidth,
+                    height: height,
+                    child: _mainTabsContainer(
+                      colors,
+                      sizes,
+                      compactWidth: compactTabWidth,
+                    ),
+                  ),
+                  const SizedBox(width: _itemGap),
+                  SizedBox(
+                    width: currentSearchWidth,
+                    height: height,
+                    child: _searchContainer(
+                      colors,
+                      sizes,
+                      width: currentSearchWidth,
+                      contentWidth: searchContentWidth,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 
   Widget _mainTabsContainer(
     AppColors colors,
@@ -222,8 +265,8 @@ class _CommonBottomNavigatorState extends ConsumerState<CommonBottomNavigator> {
         style: LiquidGlassStyle(
           shape: LiquidGlassShape.squircle(borderWidth: 0),
           appearance: LiquidGlassAppearance(
-            blur: LiquidGlassBlur(sigmaX: 5, sigmaY: 5)
-          )
+            blur: LiquidGlassBlur(sigmaX: 5, sigmaY: 5),
+          ),
         ),
         child: Stack(
           alignment: Alignment.centerLeft,
@@ -309,6 +352,7 @@ class _CommonBottomNavigatorState extends ConsumerState<CommonBottomNavigator> {
     AppColors colors,
     AppSizes sizes, {
     required double width,
+    required double contentWidth,
   }) {
     final height = _isSearchMode
         ? _searchModeHeight
@@ -326,8 +370,8 @@ class _CommonBottomNavigatorState extends ConsumerState<CommonBottomNavigator> {
         style: LiquidGlassStyle(
           shape: LiquidGlassShape.squircle(borderWidth: 0),
           appearance: LiquidGlassAppearance(
-            blur: LiquidGlassBlur(sigmaX: 5, sigmaY: 5)
-          )
+            blur: LiquidGlassBlur(sigmaX: 5, sigmaY: 5),
+          ),
         ),
         child: Stack(
           children: [
@@ -352,35 +396,42 @@ class _CommonBottomNavigatorState extends ConsumerState<CommonBottomNavigator> {
                 opacity: _isSearchMode ? 1 : 0,
                 child: IgnorePointer(
                   ignoring: !_isSearchMode,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 15, right: 12),
-                    child: Row(
-                      children: [
-                        _searchIcon(colors),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            focusNode: _searchFocusNode,
-                            onSubmitted: widget.onSearchSubmitted,
-                            style: TextStyle(
-                              color: colors.textPrimary,
-                              fontFamily: 'MiSansVF',
-                              fontSize: 16,
-                            ),
-                            cursorColor: colors.textPrimary,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              border: InputBorder.none,
-                              hintText: 'Search',
-                              hintStyle: TextStyle(
-                                color: colors.textSecondary,
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    minWidth: contentWidth,
+                    maxWidth: contentWidth,
+                    minHeight: _searchModeHeight,
+                    maxHeight: _searchModeHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 15, right: 12),
+                      child: Row(
+                        children: [
+                          _searchIcon(colors),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              focusNode: _searchFocusNode,
+                              onSubmitted: widget.onSearchSubmitted,
+                              style: TextStyle(
+                                color: colors.textPrimary,
                                 fontFamily: 'MiSansVF',
                                 fontSize: 16,
                               ),
+                              cursorColor: colors.textPrimary,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                border: InputBorder.none,
+                                hintText: 'Search',
+                                hintStyle: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontFamily: 'MiSansVF',
+                                  fontSize: 16,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

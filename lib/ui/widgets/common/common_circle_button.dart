@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';

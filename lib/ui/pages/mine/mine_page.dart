@@ -1,6 +1,9 @@
+import 'package:flutter_english_reader/ui/pages/mine/reading_history_page.dart';
+import 'package:flutter_english_reader/services/common_navigator_service.dart';
+import 'package:flutter_english_reader/ui/pages/mine/new_words_notebook_page.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_list_cell.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_rounded_container.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
@@ -49,14 +52,27 @@ class _MinePageState extends ConsumerState<MinePage> {
                 SliverToBoxAdapter(child: _profileSectionView(colors, false)),
                 SliverToBoxAdapter(
                   child: CommonRoundedContainer(
+                    margin: .only(top: 15),
                     backgroundColor: colors.card,
-                    child: const Column(
+                    child: Column(
                       children: [
                         CommonListCell(
+                          onPressed: () => CommonNavigatorService.instance.push(
+                            const ReadingHistoryPage(),
+                          ),
                           title: '阅读记录',
                           icon: Icons.history_rounded,
                         ),
-                        CommonListCell(title: '生词本', icon: Icons.book_outlined),
+                        CommonListCell(
+                          onPressed: () {
+                            CommonNavigatorService.instance.push(
+                              NewWordsNotebookPage(),
+                            );
+                          },
+                          title: '生词本',
+                          icon: Icons.book_outlined,
+                        ),
+                        CommonListCell(title: '习题本', icon: Icons.book_outlined),
                       ],
                     ),
                   ),
@@ -114,7 +130,6 @@ class _MinePageState extends ConsumerState<MinePage> {
         } else {
           return Container(
             width: constraints.maxWidth,
-            height: 220,
             child: Column(
               crossAxisAlignment: .start,
               children: [

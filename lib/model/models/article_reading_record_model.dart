@@ -16,8 +16,8 @@ class ArticleReadingRecordModel {
   /// 段落内字符偏移，从 0 开始。
   final int characterOffset;
 
-  /// 最远阅读进度，范围 0 到 1。
-  final double maxProgress;
+  /// 最近一次阅读进度，范围 0 到 1。
+  final double progress;
 
   /// 是否已读完。
   final bool hasFinished;
@@ -39,7 +39,7 @@ class ArticleReadingRecordModel {
     required this.articleId,
     this.paragraphIndex = 0,
     this.characterOffset = 0,
-    this.maxProgress = 0,
+    this.progress = 0,
     this.hasFinished = false,
     required this.lastReadAt,
     required this.updatedAt,
@@ -47,5 +47,5 @@ class ArticleReadingRecordModel {
     this.isDeleted = false,
   }) : assert(paragraphIndex >= 0),
        assert(characterOffset >= 0),
-       assert(maxProgress >= 0 && maxProgress <= 1);
+       assert(progress >= 0 && progress <= 1);
 }

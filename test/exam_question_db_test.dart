@@ -1,3 +1,4 @@
+import 'helpers/legacy_reading_schema.dart';
 import 'dart:io';
 
 import 'package:flutter_english_reader/model/models/exam_question_model.dart';
@@ -19,10 +20,8 @@ void main() {
         options: OpenDatabaseOptions(
           version: 1,
           onCreate: (db, _) async {
-            await db.execute(
-              'CREATE TABLE reading_records (id TEXT PRIMARY KEY)',
-            );
-            await db.insert('reading_records', {'id': 'preserved'});
+            await db.execute(legacyReadingRecordsSql);
+            await db.insert('reading_records', {'article_id': 'preserved'});
           },
         ),
       );
@@ -71,9 +70,9 @@ void main() {
         throwsStateError,
       );
       final connection = await databaseFactoryFfi.openDatabase(path);
-      expect(await connection.getVersion(), 2);
+      expect(await connection.getVersion(), 7);
       expect(
-        (await connection.query('reading_records')).single['id'],
+        (await connection.query('reading_records')).single['article_id'],
         'preserved',
       );
       await connection.close();

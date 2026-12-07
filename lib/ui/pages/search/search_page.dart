@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/ui/widgets/naviagtor/common_navigation_bar.dart';
 import 'package:flutter_english_reader/utils/assets.dart';
 import 'package:flutter_english_reader/utils/colors.dart';

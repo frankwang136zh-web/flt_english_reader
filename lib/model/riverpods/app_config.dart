@@ -1,3 +1,4 @@
+import 'package:flutter_english_reader/services/db_manager.dart';
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
@@ -101,19 +102,26 @@ class AppConfigStateNotifier extends StateNotifier<AppConfigState> {
       ..setCurrentLanguage(currentLanguage.storageKey)
       ..setIsFllowSystemLanguage(false);
   }
+
   //传入登录之后返回的token
-  void setUserInfo(UserModel userModel, String utoken) {
+  Future<void> setUserInfo(UserModel userModel, String utoken) async {
+    await DBManager.instance.mergeGuestArticleFavorites(
+      guestOwnerId: 'guest:local',
+      userOwnerId: userModel.userId,
+    );
+
     //把token存入本地，再给provider持有
     CommonStorage.getInstance().setLoginUser(jsonEncode(userModel.toJson()));
+    updateLoginStatus();
   }
 
   void updateLoginStatus() {
-    
+    state = state.copyWith(hasLogin: _getUserModelFromStorage() != null);
   }
 
   UserModel? _getUserModelFromStorage() {
-    final ustr =  CommonStorage.getInstance().loginUser();
-    if(ustr != null) {
+    final ustr = CommonStorage.getInstance().loginUser();
+    if (ustr != null) {
       try {
         final ujson = jsonDecode(ustr) as Map<String, dynamic>;
         return UserModel.fromJson(ujson);
@@ -194,7 +202,7 @@ class AppConfigState extends Equatable {
       currentLanguage: storage.isFllowSystemLanguage()
           ? AppLanguage.fromSystem()
           : AppLanguage.fromStorage(storage.currentLanguage()),
-          //TODO: 
+      //TODO:
       hasLogin: false,
     );
   }

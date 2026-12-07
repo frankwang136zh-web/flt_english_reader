@@ -21,7 +21,7 @@ void main() {
         ownerId: owner,
         articleId: 'article1',
         paragraphIndex: version,
-        maxProgress: progress,
+        progress: progress,
         lastReadAt: time,
         updatedAt: time.add(Duration(microseconds: version)),
       );
@@ -35,11 +35,11 @@ void main() {
       ]);
       var saved = (await db.getReadingRecord('article1', ownerId: 'guest'))!;
       expect(saved.paragraphIndex, 3);
-      expect(saved.maxProgress, 0.8);
+      expect(saved.progress, 0.8);
       await db.insertReadingRecord(record(4));
       saved = (await db.getReadingRecord('article1', ownerId: 'guest'))!;
       expect(saved.paragraphIndex, 4);
-      expect(saved.maxProgress, 0.8);
+      expect(saved.progress, 0.3);
       await db.insertReadingRecord(record(1, owner: 'user1'));
       await db.deleteReadingRecord('article1', ownerId: 'guest');
       expect(await db.getReadingRecord('article1', ownerId: 'guest'), isNull);

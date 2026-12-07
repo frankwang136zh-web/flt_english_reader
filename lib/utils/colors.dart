@@ -9,6 +9,12 @@ class AppColors {
     light: Color.fromRGBO(245, 245, 245, 1),
     dark: Colors.black,
   );
+  Color get eyeProtectionBackground => _color(
+    theme,
+    light: const Color(0xFFE8EFDF),
+    dark: const Color(0xFF20291F),
+  );
+
   Color get textPrimary1 =>
       _color(theme, light: Colors.white, dark: Colors.black);
   Color get textPrimary =>

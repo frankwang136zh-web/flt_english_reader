@@ -1,4 +1,4 @@
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/services/app_event_bus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/models/article_model.dart';
@@ -13,13 +13,17 @@ import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ExamPopup extends ConsumerStatefulWidget {
-  const ExamPopup({super.key, required this.articleModel});
+  const ExamPopup({super.key, required this.articleModel, this.onCompleted});
 
   final ArticleModel articleModel;
+  final VoidCallback? onCompleted;
 
-  static Future<void> present(ArticleModel article) async {
+  static Future<void> present(
+    ArticleModel article, {
+    VoidCallback? onCompleted,
+  }) async {
     await CommonPopupView.present(
-      ExamPopup(articleModel: article),
+      ExamPopup(articleModel: article, onCompleted: onCompleted),
       type: .fullscreen,
     );
   }
@@ -64,7 +68,6 @@ class _ExamPopupState extends ConsumerState<ExamPopup> {
 
   @override
   Widget build(BuildContext context) {
-
     final colors = AppColors.colorWithTheme(ref.watch(AppProvider.themeMode));
     final sizes = AppSizes.of(context);
     return Padding(
@@ -160,7 +163,10 @@ class _ExamPopupState extends ConsumerState<ExamPopup> {
                 }
                 final question = snapshot.requireData;
                 return ListView(
-                  padding: EdgeInsets.only(top: 16, bottom: sizes.safeBottom + 10),
+                  padding: EdgeInsets.only(
+                    top: 16,
+                    bottom: sizes.safeBottom + 10,
+                  ),
                   children: [
                     CommonText(
                       question.question,
@@ -229,6 +235,7 @@ class _ExamPopupState extends ConsumerState<ExamPopup> {
                         onPress: () {
                           if (_submitted || _selectedIndex == null) return;
                           setState(() => _submitted = true);
+                          widget.onCompleted?.call();
                           if (_selectedIndex == question.answerIndex) {
                             appEventBus.fire(
                               const ShowCelebrationAnimationEvent(),

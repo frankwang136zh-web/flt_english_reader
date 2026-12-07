@@ -1,11 +1,18 @@
+import 'package:flutter_english_reader/utils/article_settings_storage.dart';
+import 'package:flutter_english_reader/model/models/article_reading_record_model.dart';
+import 'package:flutter_english_reader/utils/article_reading_progress_reporter.dart';
+import 'package:flutter_english_reader/model/riverpods/article_favorites_provider.dart';
+import 'package:flutter_english_reader/model/riverpods/reading_progress_provider.dart';
+import 'dart:async';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_english_reader/ui/widgets/article/article_transition.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/models/article_model.dart';
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/ui/widgets/article/exam_popup.dart';
 import 'package:flutter_english_reader/ui/widgets/article/translate_popup.dart';
 import 'package:flutter_english_reader/ui/widgets/common/art_text.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
-import 'package:flutter_english_reader/ui/widgets/common/common_rounded_container.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/utils/assets.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
@@ -17,10 +24,18 @@ class ArticleDetailView extends ConsumerStatefulWidget {
     super.key,
     required this.articleModel,
     this.onProgressChanged,
+    this.recordModel,
     this.isActive = true,
+    this.heroScope,
+    this.heroIndex = 0,
+    this.initialParagraphIndex,
   });
 
   final ArticleModel articleModel;
+  final ArticleReadingRecordModel? recordModel;
+  final Object? heroScope;
+  final int heroIndex;
+  final int? initialParagraphIndex;
   final bool isActive;
   final ValueChanged<double>? onProgressChanged;
 
@@ -28,7 +43,101 @@ class ArticleDetailView extends ConsumerStatefulWidget {
   ConsumerState<ArticleDetailView> createState() => _ArticleDetailViewState();
 }
 
-class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
+class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
+    with WidgetsBindingObserver {
+  late ArticleReadingProgressReporter _reporter;
+  bool _deactivated = false;
+  bool _hasReadSession = false;
+  bool _userScrollInProgress = false;
+  bool _foreground =
+      WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  double _readingTopInset = 60;
+
+  void _createReporter() {
+    _hasReadSession = false;
+    _userScrollInProgress = false;
+    final records = ref.read(readingRecordsProvider.notifier);
+    _reporter = ArticleReadingProgressReporter(
+      articleId: widget.articleModel.id,
+      article: widget.articleModel,
+      ownerId: ref.read(currentOwnerProvider),
+      database: ref.read(readingProgressDatabaseProvider),
+      initialRecord: widget.recordModel,
+      onSaved: records.didSave,
+      onSample: _sampleReadingPosition,
+      onError: _reportError,
+    );
+  }
+
+  void _reportError(Object error, StackTrace stack) {
+    debugPrint('Reading progress save failed: $error');
+  }
+
+  void _sampleReadingPosition() {
+    if (!mounted ||
+        !_hasReadSession ||
+        _deactivated ||
+        !_scrollController.hasClients ||
+        !_scrollController.position.hasContentDimensions) {
+      return;
+    }
+    final position = _scrollController.position;
+    final extent = position.maxScrollExtent - position.minScrollExtent;
+    final progress = extent > 0
+        ? ((position.pixels - position.minScrollExtent) / extent).clamp(
+            0.0,
+            1.0,
+          )
+        : 1.0;
+    final root = context.findRenderObject();
+    if (root is! RenderBox || !root.attached || !root.hasSize) return;
+    final top = root.localToGlobal(Offset.zero).dy + _readingTopInset;
+    var paragraphIndex = 0;
+    for (var index = 0; index < _paragraphKeys.length; index++) {
+      final box = _paragraphKeys[index].currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+      paragraphIndex = index;
+      final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+      // 段落容器包含 10px 顶部间距；避开上一段露出的尾部和布局误差。
+      if (bottom > top + 10 + 1) break;
+    }
+    _reporter.updatePosition(
+      progress: progress,
+      paragraphIndex: paragraphIndex,
+    );
+  }
+
+  void _syncReadingActivity() {
+    if (_deactivated) return;
+    final route = ModalRoute.of(context);
+    final ready =
+        _routeAnimation == null ||
+        _routeAnimation!.status == AnimationStatus.completed;
+    final active =
+        widget.isActive && _foreground && (route?.isCurrent ?? true) && ready;
+    if (active && !_hasReadSession) {
+      _hasReadSession = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_deactivated && widget.isActive && _foreground) {
+          _saveReadingPosition();
+        }
+      });
+    }
+    _reporter.setActive(active);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _syncReadingActivity();
+  }
+
+  void _saveReadingPosition() {
+    _sampleReadingPosition();
+    unawaited(_reporter.save().catchError(_reportError));
+  }
+
   final ScrollController _scrollController = ScrollController(
     keepScrollOffset: false,
   );
@@ -36,11 +145,75 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
   String _selectedText = '';
   double? _lastProgress;
   bool _metricsUpdateScheduled = false;
+  List<GlobalKey> _paragraphKeys = [];
+  Animation<double>? _routeAnimation;
+  Timer? _restoreTimer;
+  bool _restoredParagraph = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final sizes = AppSizes.of(context);
+    _readingTopInset = sizes.safeTop + sizes.navigationBarHeight + 10;
+    final animation = ModalRoute.of(context)?.animation;
+    if (_routeAnimation != animation) {
+      _routeAnimation?.removeStatusListener(_onRouteStatus);
+      _routeAnimation = animation;
+      animation?.addStatusListener(_onRouteStatus);
+    }
+    if (animation == null || animation.status == AnimationStatus.completed) {
+      _scheduleParagraphRestore();
+    }
+    _syncReadingActivity();
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _scheduleParagraphRestore();
+    _syncReadingActivity();
+  }
+
+  void _scheduleParagraphRestore() {
+    final index = widget.initialParagraphIndex;
+    if (_restoredParagraph ||
+        _restoreTimer != null ||
+        !widget.isActive ||
+        index == null ||
+        index < 0 ||
+        index >= _paragraphKeys.length) {
+      return;
+    }
+    _restoreTimer = Timer(const Duration(milliseconds: 500), () {
+      _restoreTimer = null;
+      if (!mounted || !widget.isActive || !_scrollController.hasClients) return;
+      final target = _paragraphKeys[index].currentContext?.findRenderObject();
+      if (target is! RenderBox || !target.hasSize || !target.attached) return;
+      final sizes = AppSizes.of(context);
+      final viewport = RenderAbstractViewport.of(target);
+      final offset =
+          viewport.getOffsetToReveal(target, 0).offset -
+          sizes.safeTop -
+          sizes.navigationBarHeight -
+          10;
+      final position = _scrollController.position;
+      _restoredParagraph = true;
+      _scrollController.animateTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
 
   @override
   void initState() {
     super.initState();
-    aritcleParagraphs = widget.articleModel.content.split('/n');
+    _createReporter();
+    WidgetsBinding.instance.addObserver(this);
+    aritcleParagraphs = widget.articleModel.paragraphs;
+    _paragraphKeys = List.generate(
+      aritcleParagraphs.length,
+      (_) => GlobalKey(),
+    );
     _scrollController.addListener(_updateReadingProgress);
     _scheduleReadingProgressUpdate();
   }
@@ -48,15 +221,29 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
   @override
   void didUpdateWidget(covariant ArticleDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.articleModel.id != widget.articleModel.id) {
+      _sampleReadingPosition();
+      unawaited(_reporter.dispose().catchError(_reportError));
+      _createReporter();
+    }
+    _syncReadingActivity();
     if (oldWidget.articleModel != widget.articleModel ||
         (!oldWidget.isActive && widget.isActive)) {
-      aritcleParagraphs = widget.articleModel.content.split('/n');
+      aritcleParagraphs = widget.articleModel.paragraphs;
+      _paragraphKeys = List.generate(
+        aritcleParagraphs.length,
+        (_) => GlobalKey(),
+      );
+      _restoreTimer?.cancel();
+      _restoreTimer = null;
+      _restoredParagraph = false;
       _selectedText = '';
       _lastProgress = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (_scrollController.hasClients) _scrollController.jumpTo(0);
         _updateReadingProgress();
+        _scheduleParagraphRestore();
       });
     }
   }
@@ -75,6 +262,9 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
     if (_lastProgress == progress) return;
     _lastProgress = progress;
     widget.onProgressChanged?.call(progress);
+    // 只更新内存；实际 SQL 保存由停滚、定时器或完成条件触发。
+    final atEnd = progress >= 1;
+    if (atEnd) _saveReadingPosition();
   }
 
   void _scheduleReadingProgressUpdate() {
@@ -83,11 +273,36 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _metricsUpdateScheduled = false;
       _updateReadingProgress();
+      if (_routeAnimation == null ||
+          _routeAnimation!.status == AnimationStatus.completed) {
+        _scheduleParagraphRestore();
+      }
+    });
+  }
+
+  @override
+  void deactivate() {
+    _sampleReadingPosition();
+    _reporter.setActive(false);
+    _deactivated = true;
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _deactivated = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_deactivated) _syncReadingActivity();
     });
   }
 
   @override
   void dispose() {
+    unawaited(_reporter.dispose().catchError(_reportError));
+    WidgetsBinding.instance.removeObserver(this);
+    _restoreTimer?.cancel();
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
     _scrollController.removeListener(_updateReadingProgress);
     _scrollController.dispose();
     super.dispose();
@@ -95,6 +310,14 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String>(currentOwnerProvider, (previous, next) {
+      if (previous == next) return;
+      _sampleReadingPosition();
+      unawaited(_reporter.dispose().catchError(_reportError));
+      _createReporter();
+      _syncReadingActivity();
+    });
+    ref.watch(articleSettingsProvider);
     final theme = ref.watch(AppProvider.themeMode);
     final colors = AppColors.colorWithTheme(theme);
     final assets = AppAssets.assetsWithTheme(theme);
@@ -103,9 +326,31 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
         _scheduleReadingProgressUpdate();
         return false;
       },
-      child: CustomScrollView(
-        controller: _scrollController,
-        slivers: _getSlivers(colors, assets),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0 &&
+              notification.metrics.axis == Axis.vertical &&
+              widget.isActive) {
+            if (notification is UserScrollNotification) {
+              _userScrollInProgress =
+                  notification.direction != ScrollDirection.idle;
+            }
+            if (notification is ScrollUpdateNotification &&
+                (notification.dragDetails != null || _userScrollInProgress) &&
+                (notification.scrollDelta ?? 0) != 0) {
+              _reporter.markUserScrolled();
+            }
+            if (notification is ScrollEndNotification) {
+              _userScrollInProgress = false;
+              _saveReadingPosition();
+            }
+          }
+          return false;
+        },
+        child: CustomScrollView(
+          controller: _scrollController,
+          slivers: _getSlivers(colors, assets),
+        ),
       ),
     );
   }
@@ -119,54 +364,59 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
       ),
     );
     list.add(SliverToBoxAdapter(child: _articleTitleSection(colors, assets)));
-    aritcleParagraphs
-        .map(
-          (el) => {
-            list.add(
-              SliverToBoxAdapter(
-                child: _articleParagraphView(colors, assets, content: el),
-              ),
+    for (var index = 0; index < aritcleParagraphs.length; index++) {
+      list.add(
+        SliverToBoxAdapter(
+          child: ArticleContentFade(
+            child: _articleParagraphView(
+              colors,
+              assets,
+              content: aritcleParagraphs[index],
+              paragraphIndex: index,
             ),
-          },
-        )
-        .toList();
+          ),
+        ),
+      );
+    }
 
     list.add(
       SliverToBoxAdapter(
-        child: Container(
-          margin: .symmetric(horizontal: sizes.pageHorizontalPadding),
-          child: Column(
-            children: [
-              Container(
-                height: 1,
-                margin: .symmetric(vertical: 10),
-                width: .infinity,
-                color: colors.textPrimary.withAlpha(20),
-              ),
-              CommonOpacityButton(
-                onPress: () {
-                  _onPressedExamMenuu();
-                },
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    Icon(Icons.coffee, color: colors.blue, fontWeight: .w500),
-                    CommonText(
-                      "趁热拿铁，来做个小测验吧~",
-                      type: .large,
-                      color: colors.blue,
-                    ),
-                    Spacer(),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: colors.blue,
-                      fontWeight: .bold,
-                      size: 22,
-                    ),
-                  ],
+        child: ArticleContentFade(
+          child: Container(
+            margin: .symmetric(horizontal: sizes.pageHorizontalPadding),
+            child: Column(
+              children: [
+                Container(
+                  height: 1,
+                  margin: .symmetric(vertical: 10),
+                  width: .infinity,
+                  color: colors.textPrimary.withAlpha(20),
                 ),
-              ),
-            ],
+                CommonOpacityButton(
+                  onPress: () {
+                    _onPressedExamMenuu();
+                  },
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(Icons.coffee, color: colors.blue, fontWeight: .w500),
+                      CommonText(
+                        "趁热拿铁，来做个小测验吧~",
+                        type: .large,
+                        color: colors.blue,
+                      ),
+                      Spacer(),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.blue,
+                        fontWeight: .bold,
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -190,26 +440,31 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
         return Container(
           padding: .symmetric(horizontal: sizes.pageHorizontalPadding),
           child: Column(
+            crossAxisAlignment: .start,
             children: [
-              CommonRoundedContainer(
+              ArticleImageHero(
+                scope: widget.heroScope,
+                index: widget.heroIndex,
+                imageUrl: widget.articleModel.posterLandscape,
                 width: imageWidth,
                 height: imageHeight,
-                cornerRadius: 16,
                 backgroundColor: colors.textPrimary.withAlpha(20),
-                child: Image.network(
-                  widget.articleModel.posterLandscape,
-                  fit: .cover,
-                ),
+                isDetail: true,
               ),
               SizedBox(height: 10),
               SelectionArea(
-                child: ArtText(
-                  widget.articleModel.title,
-                  maxLines: 10,
-                  color: colors.textPrimary,
-                  fontWeight: .w500,
-                  lineHeight: 1.2,
-                  type: .xxlarge,
+                child: ArticleHero(
+                  scope: widget.heroScope,
+                  index: widget.heroIndex,
+                  part: 'title',
+                  child: ArtText(
+                    widget.articleModel.title,
+                    maxLines: 10,
+                    color: colors.textPrimary,
+                    fontWeight: .w500,
+                    lineHeight: 1.2,
+                    type: .xxlarge,
+                  ),
                 ),
                 contextMenuBuilder: (context, selectableState) {
                   return AdaptiveTextSelectionToolbar.buttonItems(
@@ -229,24 +484,26 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
               ),
 
               SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: .center,
-                textBaseline: .alphabetic,
-                children: [
-                  CommonText(
-                    '${widget.articleModel.totalWords} words',
-                    color: colors.textPrimary,
-                    fontWeight: .w500,
-                    type: .medium,
-                  ),
-                  Spacer(),
-                  CommonText(
-                    'level · ${widget.articleModel.level}',
-                    color: colors.textPrimary,
-                    fontWeight: .w500,
-                    type: .medium,
-                  ),
-                ],
+              ArticleContentFade(
+                child: Row(
+                  mainAxisAlignment: .center,
+                  textBaseline: .alphabetic,
+                  children: [
+                    CommonText(
+                      '${widget.articleModel.totalWords} words',
+                      color: colors.textPrimary,
+                      fontWeight: .w500,
+                      type: .medium,
+                    ),
+                    Spacer(),
+                    CommonText(
+                      'level · ${widget.articleModel.level}',
+                      color: colors.textPrimary,
+                      fontWeight: .w500,
+                      type: .medium,
+                    ),
+                  ],
+                ),
               ),
               Container(
                 margin: .only(top: 15),
@@ -265,9 +522,11 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
     AppColors color,
     AppAssets assets, {
     required String content,
+    required int paragraphIndex,
   }) {
     final sizes = AppSizes.of(context);
     return Container(
+      key: _paragraphKeys[paragraphIndex],
       width: sizes.screenWidth - sizes.pageHorizontalPadding * 2,
       margin: EdgeInsets.only(
         top: 10,
@@ -280,7 +539,13 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
           color: color.textPrimary,
           fontWeight: .w300,
           maxLines: 9999,
-          type: .large,
+          lineHeight: ref.watch(articleSettingsProvider).lineHeight,
+          type: const [
+            CommonTextType.medium,
+            CommonTextType.large,
+            CommonTextType.xlarge,
+            CommonTextType.xxlarge,
+          ][ref.watch(articleSettingsProvider).fontSizeIndex],
         ),
         onSelectionChanged: (value) {
           _selectedText = value?.plainText ?? '';
@@ -293,9 +558,9 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
               ContextMenuButtonItem(
                 label: '翻译',
                 onPressed: () {
+                  final selectedText = _selectedText;
                   ContextMenuController.removeAny();
-                  // 使用 selectedText 执行翻译
-                  _onPressedTranslateMenu(_selectedText);
+                  _onPressedTranslateMenu(selectedText, paragraphIndex);
                 },
               ),
             ],
@@ -305,11 +570,23 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView> {
     );
   }
 
-  void _onPressedTranslateMenu(String word) {
-    TranslatePopup.present(word);
+  void _onPressedTranslateMenu(String word, int paragraphIndex) {
+    if (word.trim().isEmpty) return;
+    TranslatePopup.present(
+      word,
+      articleModel: widget.articleModel,
+      paragraphIndex: paragraphIndex,
+    );
   }
 
   void _onPressedExamMenuu() {
-    ExamPopup.present(widget.articleModel);
+    _sampleReadingPosition();
+    final reporter = _reporter;
+    ExamPopup.present(
+      widget.articleModel,
+      onCompleted: () {
+        unawaited(reporter.markQuizCompleted().catchError(_reportError));
+      },
+    );
   }
 }

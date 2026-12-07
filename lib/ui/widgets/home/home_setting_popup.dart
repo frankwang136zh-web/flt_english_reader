@@ -4,7 +4,7 @@ import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

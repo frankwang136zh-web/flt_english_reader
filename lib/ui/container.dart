@@ -8,7 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../model/enum_collections/app_language.dart';
-import '../model/reiverpod/app_config.dart';
+import '../model/riverpods/app_config.dart';
 import '../utils/colors.dart';
 import '../utils/common_text_theme.dart';
 

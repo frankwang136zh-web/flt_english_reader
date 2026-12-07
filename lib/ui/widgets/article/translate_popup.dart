@@ -1,3 +1,9 @@
+import 'package:flutter_english_reader/model/models/article_model.dart';
+import 'dart:convert';
+import 'package:flutter_english_reader/services/db_manager.dart';
+import 'package:flutter_english_reader/services/deepseek_service.dart';
+import 'package:flutter_english_reader/model/models/user_model.dart';
+import 'package:flutter_english_reader/utils/common_storage.dart';
 import 'package:flutter_english_reader/model/models/translation_result.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_scale_button.dart';
 import 'package:flutter_english_reader/utils/sizes.dart';
@@ -6,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_popup_view.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
@@ -14,12 +20,30 @@ import 'package:flutter_english_reader/utils/colors.dart';
 
 /// 翻译弹窗独立持有 TTS，关闭弹窗时停止朗读。
 class TranslatePopup extends ConsumerStatefulWidget {
-  const TranslatePopup({super.key, required this.text});
+  const TranslatePopup({
+    super.key,
+    required this.text,
+    required this.articleModel,
+    required this.paragraphIndex,
+  });
 
   final String text;
+  final ArticleModel articleModel;
+  final int paragraphIndex;
 
-  static Future<void> present(String text) async {
-    await CommonPopupView.present(TranslatePopup(text: text), type: .half);
+  static Future<void> present(
+    String text, {
+    required ArticleModel articleModel,
+    required int paragraphIndex,
+  }) async {
+    await CommonPopupView.present(
+      TranslatePopup(
+        text: text,
+        articleModel: articleModel,
+        paragraphIndex: paragraphIndex,
+      ),
+      type: .half,
+    );
   }
 
   @override
@@ -28,19 +52,128 @@ class TranslatePopup extends ConsumerStatefulWidget {
 
 class _TranslatePopupState extends ConsumerState<TranslatePopup> {
   late Future<TranslationResult> _translation;
+  WordTranslation? _word;
+  bool _isBookmarked = false;
+  bool _checkingBookmark = false;
+  bool _savingBookmark = false;
+  String? _bookmarkError;
+  int _requestId = 0;
+
+  String _currentOwnerId() {
+    final saved = CommonStorage.getInstance().loginUser();
+    if (saved != null) {
+      try {
+        final user = UserModel.fromJson(
+          jsonDecode(saved) as Map<String, dynamic>,
+        );
+        if (user.userId.trim().isNotEmpty) return user.userId;
+      } catch (_) {
+        // 本地登录资料损坏时使用本机游客身份。
+      }
+    }
+    return 'guest:local';
+  }
+
+  void _startTranslation() {
+    final requestId = ++_requestId;
+    _word = null;
+    _isBookmarked = false;
+    _savingBookmark = false;
+    _bookmarkError = null;
+    final words = RegExp(
+      r"[A-Za-z0-9]+(?:[-'’][A-Za-z0-9]+)*",
+    ).allMatches(widget.text).toList();
+    _checkingBookmark = words.length == 1;
+    if (_checkingBookmark) {
+      _checkBookmark(words.single.group(0)!, requestId);
+    }
+    _translation = _translate(requestId);
+  }
+
+  Future<void> _checkBookmark(String en, int requestId) async {
+    final ownerId = _currentOwnerId();
+    try {
+      final saved = await DBManager.instance.getWordFavorite(
+        en,
+        ownerId: ownerId,
+      );
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _isBookmarked = saved != null;
+        _checkingBookmark = false;
+        _bookmarkError = null;
+      });
+    } catch (_) {
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _checkingBookmark = false;
+        _bookmarkError = '收藏状态读取失败，请重试';
+      });
+    }
+  }
+
+  Future<TranslationResult> _translate(int requestId) async {
+    final result = await TranslateUtil.instance.translate(widget.text);
+    if (mounted && requestId == _requestId) {
+      setState(() => _word = result.word);
+    }
+    return result;
+  }
+
+  Future<void> _toggleBookmark() async {
+    final word = _word;
+    if (word == null || _savingBookmark || _checkingBookmark) {
+      return;
+    }
+    final requestId = _requestId;
+    final wasBookmarked = _isBookmarked;
+    final ownerId = _currentOwnerId();
+    setState(() {
+      _savingBookmark = true;
+      _bookmarkError = null;
+    });
+    try {
+      if (wasBookmarked) {
+        await DBManager.instance.deleteWordFavorites(
+          ownerId: ownerId,
+          en: word.en,
+        );
+      } else {
+        await DBManager.instance.addWordFavorite(
+          ownerId: ownerId,
+          word: word,
+          article: widget.articleModel,
+          paragraphIndex: widget.paragraphIndex,
+        );
+      }
+      if (!mounted || requestId != _requestId) return;
+      setState(() => _isBookmarked = !wasBookmarked);
+    } catch (_) {
+      if (!mounted || requestId != _requestId) return;
+      setState(
+        () => _bookmarkError = wasBookmarked ? '取消收藏失败，请重试' : '收藏失败，请重试',
+      );
+    } finally {
+      if (mounted && requestId == _requestId) {
+        setState(() => _savingBookmark = false);
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _translation = TranslateUtil.instance.translate(widget.text);
+    _startTranslation();
   }
 
   @override
   void didUpdateWidget(covariant TranslatePopup oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) {
+    if (oldWidget.text != widget.text ||
+        oldWidget.articleModel.id != widget.articleModel.id ||
+        oldWidget.paragraphIndex != widget.paragraphIndex) {
       _wordTts.stop();
-      _translation = TranslateUtil.instance.translate(widget.text);
+      _startTranslation();
     }
   }
 
@@ -100,7 +233,7 @@ class _TranslatePopupState extends ConsumerState<TranslatePopup> {
     //   child: ,
     // );
     return LayoutBuilder(
-      builder:(context, constraints) {
+      builder: (context, constraints) {
         return Container(
           width: constraints.maxWidth,
           height: constraints.maxHeight,
@@ -112,41 +245,75 @@ class _TranslatePopupState extends ConsumerState<TranslatePopup> {
                 height: 45,
                 child: Row(
                   spacing: 15,
-              children: [
-                CommonText(
-                  '翻译',
-                    color: colors.textPrimary,
-                    fontWeight: .w400,
-                    type: .xlarge,
-                  ),
-                  Spacer(),
-                  capitalized.split(" ").length > 1 ? CommonScaleButton(
-                    onPress: () {
-                      _speakWord(widget.text);
-                    },
-                    child: Icon(
-                      Icons.play_circle,
-                      size: 25,
-                    )
-                  ) : Container(),
-                  CommonScaleButton(
-                    child: Icon(
-                      Icons.book_outlined,
-                      size: 25,
-                    )
-                  )
-                ],
+                  children: [
+                    CommonText(
+                      '翻译',
+                      color: colors.textPrimary,
+                      fontWeight: .w400,
+                      type: .xlarge,
+                    ),
+                    Spacer(),
+                    capitalized.split(" ").length > 1
+                        ? CommonScaleButton(
+                            onPress: () {
+                              _speakWord(widget.text);
+                            },
+                            child: Icon(Icons.play_circle, size: 25),
+                          )
+                        : Container(),
+                    if (RegExp(
+                          r"[A-Za-z0-9]+(?:[-'’][A-Za-z0-9]+)*",
+                        ).allMatches(widget.text).length ==
+                        1)
+                      Semantics(
+                        button: true,
+                        label: _isBookmarked ? '取消收藏' : '收藏单词',
+                        child: CommonScaleButton(
+                          active:
+                              _word != null &&
+                              !_checkingBookmark &&
+                              !_savingBookmark,
+                          onPress: _toggleBookmark,
+                          child: _checkingBookmark || _savingBookmark
+                              ? const SizedBox.square(
+                                  dimension: 25,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Icon(
+                                  _isBookmarked
+                                      ? Icons.bookmark_rounded
+                                      : Icons.bookmark_outline_rounded,
+                                  color: _isBookmarked
+                                      ? colors.blue
+                                      : colors.textPrimary,
+                                  size: 25,
+                                ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Container(
-              height: 1,
-              width: .infinity,
-              color: colors.textPrimary.withAlpha(20),
-            ),
+              Container(
+                height: 1,
+                width: .infinity,
+                color: colors.textPrimary.withAlpha(20),
+              ),
+              if (_bookmarkError != null)
+                TextButton(
+                  onPressed: () {
+                    final word = _word;
+                    if (word != null) {
+                      setState(() => _checkingBookmark = true);
+                      _checkBookmark(word.en, _requestId);
+                    }
+                  },
+                  child: Text(_bookmarkError!),
+                ),
               Expanded(
                 child: CustomScrollView(
                   slivers: [
-                    
                     SliverToBoxAdapter(child: SizedBox(height: 15)),
                     SliverToBoxAdapter(
                       child: Row(
@@ -156,21 +323,25 @@ class _TranslatePopupState extends ConsumerState<TranslatePopup> {
                               capitalized,
                               color: colors.textPrimary,
                               fontWeight: .bold,
-                              type: capitalized.split(" ").length > 1 ? .xlarge : .headline,
+                              type: capitalized.split(" ").length > 1
+                                  ? .xlarge
+                                  : .headline,
                               enableTextScaling: false,
                               maxLines: 10,
                             ),
                           ),
                           const SizedBox(width: 12),
-                          capitalized.split(" ").length <= 1 ? CommonOpacityButton(
-                            onPress: () => _speakWord(widget.text),
-                            child: Icon(
-                              Icons.play_circle_rounded,
-                              color: colors.green,
-                              fontWeight: .bold,
-                              size: 38,
-                            ),
-                          ) : Container(),
+                          capitalized.split(" ").length <= 1
+                              ? CommonOpacityButton(
+                                  onPress: () => _speakWord(widget.text),
+                                  child: Icon(
+                                    Icons.play_circle_rounded,
+                                    color: colors.green,
+                                    fontWeight: .bold,
+                                    size: 38,
+                                  ),
+                                )
+                              : Container(),
                         ],
                       ),
                     ),
@@ -179,7 +350,8 @@ class _TranslatePopupState extends ConsumerState<TranslatePopup> {
                       child: FutureBuilder<TranslationResult>(
                         future: _translation,
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState != ConnectionState.done) {
+                          if (snapshot.connectionState !=
+                              ConnectionState.done) {
                             return const Padding(
                               padding: EdgeInsets.all(24),
                               child: Center(child: CircularProgressIndicator()),
@@ -189,12 +361,13 @@ class _TranslatePopupState extends ConsumerState<TranslatePopup> {
                             return Column(
                               crossAxisAlignment: .start,
                               children: [
-                                CommonText('翻译失败，请重试', color: colors.textSecondary),
+                                CommonText(
+                                  '翻译失败，请重试',
+                                  color: colors.textSecondary,
+                                ),
                                 TextButton(
                                   onPressed: () => setState(() {
-                                    _translation = TranslateUtil.instance.translate(
-                                      widget.text,
-                                    );
+                                    _startTranslation();
                                   }),
                                   child: const Text('重试'),
                                 ),
@@ -241,8 +414,8 @@ class _TranslatePopupState extends ConsumerState<TranslatePopup> {
                       ),
                     ),
                   ],
-                )
-              )
+                ),
+              ),
             ],
           ),
         );

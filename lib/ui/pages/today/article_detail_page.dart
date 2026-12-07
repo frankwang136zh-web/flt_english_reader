@@ -1,11 +1,16 @@
+import 'package:flutter_english_reader/utils/article_settings_storage.dart';
+import 'package:flutter_english_reader/model/riverpods/reading_progress_provider.dart';
+import 'package:flutter_english_reader/model/riverpods/article_favorites_provider.dart';
+import 'package:flutter_english_reader/ui/widgets/article/article_setting_popup.dart';
+import 'package:flutter_english_reader/ui/widgets/common/article_favorite_button.dart';
+import 'package:flutter_english_reader/ui/widgets/article/article_transition.dart';
 import 'package:flutter_english_reader/model/models/home_list_article_display_model.dart';
 import 'package:flutter_english_reader/ui/widgets/article/article_detail_view.dart';
 import 'dart:ui';
 
 import 'package:flutter_english_reader/ui/widgets/common/circle_progress_view.dart';
-import 'package:flutter_english_reader/services/app_event_bus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_english_reader/model/reiverpod/app_config.dart';
+import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_circle_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_popup_view.dart';
 import 'package:flutter_english_reader/ui/widgets/naviagtor/common_navigation_bar.dart';
@@ -15,16 +20,38 @@ import 'package:flutter_english_reader/utils/sizes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
+enum ArticleDetailSource { home, newWordsNotebook, favorites, readingHistory }
+
 class ArticleDetailPage extends ConsumerStatefulWidget {
   final List<HomeArticleDisplayItem> articleList;
   final int initialIndex;
+  final Object? heroScope;
+  final ArticleDetailSource source;
+  final int? initialParagraphIndex;
 
   const ArticleDetailPage({
     super.key,
     required this.articleList,
     this.initialIndex = 0,
+    this.heroScope,
+    this.source = ArticleDetailSource.home,
+    this.initialParagraphIndex,
   }) : assert(articleList.length > 0),
        assert(initialIndex >= 0 && initialIndex < articleList.length);
+
+  ArticleDetailPage.single({
+    super.key,
+    required HomeArticleDisplayItem article,
+    this.source = ArticleDetailSource.home,
+    this.initialParagraphIndex,
+  }) : articleList = [article],
+       initialIndex = 0,
+       heroScope = null;
+
+  bool get canSwitchArticles =>
+      articleList.length > 1 &&
+      source != ArticleDetailSource.newWordsNotebook &&
+      source != ArticleDetailSource.readingHistory;
 
   @override
   ConsumerState<ArticleDetailPage> createState() => _ArticleDetailPageState();
@@ -46,6 +73,14 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     if (_currentIndex == index) return;
     _readingProgress.reset(animated: true);
     setState(() => _currentIndex = index);
+    // PageView 在布局阶段发出回调，下一帧更新祖先路由的转场模式。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route is ArticleExpandRoute) {
+        route.setCardReturnEnabled(_currentIndex == widget.initialIndex);
+      }
+    });
   }
 
   void _switchPage(int delta) {
@@ -76,44 +111,49 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     );
     final sizes = AppSizes.of(context);
     return Material(
-      color: colors.card,
+      color: ref.watch(articleSettingsProvider).eyeProtection
+          ? colors.eyeProtectionBackground
+          : colors.card,
       child: Stack(
         children: [
           _main(colors, assets),
-          Align(
-            alignment: .bottomCenter,
-            child: Padding(
-              padding: .only(
-                left: sizes.pageHorizontalPadding,
-                right: sizes.pageHorizontalPadding,
-                bottom: sizes.safeBottom + 10,
-              ),
-              child: Row(
-                spacing: 15,
-                children: [
-                  _readingProgreesIndicator(),
-                  Spacer(),
-                  if (_currentIndex > 0)
-                    CommonCircleButton(
-                      onPressed: () => _switchPage(-1),
-                      child: Icon(
-                        Icons.chevron_left_rounded,
-                        color: colors.textPrimary,
-                        fontWeight: .bold,
-                        size: 28,
+          ArticleContentFade(
+            child: Align(
+              alignment: .bottomCenter,
+              child: Padding(
+                padding: .only(
+                  left: sizes.pageHorizontalPadding,
+                  right: sizes.pageHorizontalPadding,
+                  bottom: sizes.safeBottom + 10,
+                ),
+                child: Row(
+                  spacing: 15,
+                  children: [
+                    _readingProgreesIndicator(),
+                    Spacer(),
+                    if (widget.canSwitchArticles && _currentIndex > 0)
+                      CommonCircleButton(
+                        onPressed: () => _switchPage(-1),
+                        child: Icon(
+                          Icons.chevron_left_rounded,
+                          color: colors.textPrimary,
+                          fontWeight: .bold,
+                          size: 28,
+                        ),
                       ),
-                    ),
-                  if (_currentIndex < widget.articleList.length - 1)
-                    CommonCircleButton(
-                      onPressed: () => _switchPage(1),
-                      child: Icon(
-                        Icons.chevron_right_rounded,
-                        color: colors.textPrimary,
-                        fontWeight: .bold,
-                        size: 28,
+                    if (widget.canSwitchArticles &&
+                        _currentIndex < widget.articleList.length - 1)
+                      CommonCircleButton(
+                        onPressed: () => _switchPage(1),
+                        child: Icon(
+                          Icons.chevron_right_rounded,
+                          color: colors.textPrimary,
+                          fontWeight: .bold,
+                          size: 28,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -154,6 +194,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
   Widget _main(AppColors colors, AppAssets assets) {
     final sizes = AppSizes.of(context);
+    final records = ref.watch(readingRecordsProvider).asData?.value;
+    final ownerId = ref.watch(currentOwnerProvider);
     return SizedBox(
       width: sizes.screenWidth,
       height: sizes.screenHeight,
@@ -165,13 +207,29 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
             ).copyWith(overscroll: false),
             child: PageView.builder(
               controller: _pageController,
-              physics: const ClampingScrollPhysics(),
+              physics: widget.canSwitchArticles
+                  ? const ClampingScrollPhysics()
+                  : const NeverScrollableScrollPhysics(),
               onPageChanged: _onPageChanged,
               itemCount: widget.articleList.length,
               itemBuilder: (context, index) => ArticleDetailView(
                 key: ValueKey(index),
                 articleModel: widget.articleList[index].articleInfo,
+                recordModel: records != null
+                    ? records[widget.articleList[index].articleInfo.id]
+                    : widget.articleList[index].recordModel?.ownerId == ownerId
+                    ? widget.articleList[index].recordModel
+                    : null,
                 isActive: index == _currentIndex,
+                initialParagraphIndex:
+                    widget.source == ArticleDetailSource.newWordsNotebook &&
+                        index == widget.initialIndex
+                    ? widget.initialParagraphIndex
+                    : null,
+                heroScope: _currentIndex == widget.initialIndex
+                    ? widget.heroScope
+                    : null,
+                heroIndex: index,
                 onProgressChanged: (progress) {
                   if (mounted && index == _currentIndex) {
                     _readingProgress.updateProgress(progress);
@@ -180,44 +238,50 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
               ),
             ),
           ),
-          Align(
-            alignment: .topCenter,
-            child: LiquidGlassScrollEdge(
-              height: sizes.navigationBarHeight + sizes.safeTop + 10,
-              color: colors.card,
-              edge: .top,
+          ArticleContentFade(
+            child: Align(
+              alignment: .topCenter,
+              child: LiquidGlassScrollEdge(
+                height: sizes.navigationBarHeight + sizes.safeTop + 10,
+                color: ref.watch(articleSettingsProvider).eyeProtection
+                    ? colors.eyeProtectionBackground
+                    : colors.card,
+                edge: .top,
+              ),
             ),
           ),
-          Align(
-            alignment: .topCenter,
-            child: CommonNavigationBar(
-              backType: .back,
-              tralingChild: Row(
-                spacing: 15,
-                children: [
-                  CommonCircleButton(
-                    key: ValueKey("article_setting_button"),
-                    onPressed: () {
-                      _onPressedSettingButton();
-                    },
-                    child: Icon(
-                      Icons.settings,
-                      color: colors.textPrimary,
-                      fontWeight: .w500,
-                      size: 22,
+          ArticleContentFade(
+            child: Align(
+              alignment: .topCenter,
+              child: CommonNavigationBar(
+                backType: .back,
+                tralingChild: Row(
+                  spacing: 15,
+                  children: [
+                    CommonCircleButton(
+                      key: ValueKey("article_setting_button"),
+                      onPressed: () {
+                        _onPressedSettingButton();
+                      },
+                      child: Icon(
+                        Icons.settings,
+                        color: colors.textPrimary,
+                        fontWeight: .w500,
+                        size: 22,
+                      ),
                     ),
-                  ),
-                  CommonCircleButton(
-                    onPressed: () =>
-                        appEventBus.fire(const ShowFavoriteAnimationEvent()),
-                    child: Icon(
-                      Icons.favorite_border,
+                    ArticleFavoriteButton(
+                      key: ValueKey(
+                        widget.articleList[_currentIndex].articleInfo.id,
+                      ),
+                      article: widget.articleList[_currentIndex].articleInfo,
                       color: colors.textPrimary,
-                      fontWeight: .w500,
+                      activeColor: colors.red,
                       size: 22,
+                      circular: true,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -227,6 +291,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   }
 
   void _onPressedSettingButton() {
-    CommonPopupView.present(Container(color: Colors.amber), type: .half);
+    CommonPopupView.present(ArticleSettingPopup(), type: .half);
   }
 }
