@@ -46,3 +46,10 @@ app.*.map.json
 
 # Local API configuration
 /config/deepseek.local.json
+
+# Local release signing credentials
+/android/key.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
