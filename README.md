@@ -218,7 +218,7 @@ flutter run -d <IOS_SIMULATOR_DEVICE_ID>
 推送和交付前，在项目根目录执行：
 
 ```bash
-flutter pub get --enforce-lockfile
+flutter pub get --enforce-lockfileq
 flutter analyze --fatal-infos
 flutter test --coverage
 git diff --check
@@ -227,10 +227,9 @@ git diff --check
 在 macOS / Linux 上也可执行前文的 `./scripts/check.sh`。这些命令验证依赖、静态分析和测试，不等同于安装包构建成功；请再按实际目标设备运行一次，并在 GitHub Actions 确认本次提交的结果。无需为了首次运行而先执行这些测试命令。
 
 目前已知的交付范围：
-
 - 文章、账号、阅读记录和收藏为本地实现；不需要后端，不提供真实服务端认证与跨设备同步。
 - 搜索页和「习题本」入口仍为占位内容，不作为已完成功能验收；文章内的 AI 测验与习题本列表是不同功能。
 - 埋点支持本地模拟接收、重试和漏斗，不是已连接线上分析平台。详细覆盖项和未实现项以 [埋点说明](docs/analytics.md) 为准。
 - 当前 CI 只验证分析和测试，未覆盖 Android / iOS 原生构建、签名或商店发布。
 - 当前已知项目有危险行为，明文暴露了APIKEY。确认账号余额不多，且目的是为了降低首次运行成本，所以明文暴露，理论上来讲放在服务器才更合理，现在时间紧任务重所以先在App内实现。
-- 目前已知的交付范围：有问题请随时联系我
+- 有问题请随时联系我

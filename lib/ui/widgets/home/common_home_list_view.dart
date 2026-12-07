@@ -155,7 +155,9 @@ class _CommonHomeListViewState extends ConsumerState<CommonHomeListView>
 
   final Object _heroScope = Object();
   final Map<int, GlobalKey> _cardKeys = {};
+  final Map<int, GlobalKey> _metadataKeys = {};
   int? _openingIndex;
+  ArticleExpandRoute<void>? _openingRoute;
   bool _navigating = false;
 
   Future<void> _openArticle(int index) async {
@@ -163,22 +165,46 @@ class _CommonHomeListViewState extends ConsumerState<CommonHomeListView>
     final box = _cardKeys[index]?.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
     final sourceRect = box.localToGlobal(Offset.zero) & box.size;
+    final metadataBox = _metadataKeys[index]?.currentContext
+        ?.findRenderObject();
+    final metadataRect = metadataBox is RenderBox && metadataBox.hasSize
+        ? metadataBox.localToGlobal(Offset.zero) & metadataBox.size
+        : null;
+    final viewport = context.findRenderObject();
+    final viewportRect = viewport is RenderBox && viewport.hasSize
+        ? viewport.localToGlobal(Offset.zero) & viewport.size
+        : null;
+    final route = ArticleExpandRoute<void>(
+      sourceRect: sourceRect,
+      sourceCardContentRect: metadataRect,
+      sourceCardContentViewport: viewportRect,
+      sourceCardContent: metadataRect == null
+          ? null
+          : ArticleCardMetadata(article: widget.listData[index].articleInfo),
+      page: ArticleDetailPage(
+        articleList: List.of(widget.listData),
+        initialIndex: index,
+        heroScope: _heroScope,
+      ),
+    );
     _navigating = true;
-    setState(() => _openingIndex = index);
+    setState(() {
+      _openingIndex = index;
+      _openingRoute = route;
+    });
     try {
-      await Navigator.of(context).push(
-        ArticleExpandRoute<void>(
-          sourceRect: sourceRect,
-          page: ArticleDetailPage(
-            articleList: List.of(widget.listData),
-            initialIndex: index,
-            heroScope: _heroScope,
-          ),
-        ),
-      );
+      await Navigator.of(context).push(route);
+      // push 的 Future 在 pop 被接受时就完成；保留绑定直到退场真正结束，
+      // 避免松手后辅助内容突然切回全不透明。
+      await route.completed;
     } finally {
       _navigating = false;
-      if (mounted) setState(() => _openingIndex = null);
+      if (mounted) {
+        setState(() {
+          _openingIndex = null;
+          _openingRoute = null;
+        });
+      }
     }
   }
 
@@ -279,7 +305,13 @@ class _CommonHomeListViewState extends ConsumerState<CommonHomeListView>
                               articleModel: displayArticle.articleInfo,
                               heroScope: _heroScope,
                               heroIndex: index,
-                              isOpening: index == _openingIndex,
+                              metadataKey: _metadataKeys.putIfAbsent(
+                                index,
+                                () => GlobalKey(),
+                              ),
+                              transitionAnimation: index == _openingIndex
+                                  ? _openingRoute?.animation
+                                  : null,
                             ),
                           ),
                         );

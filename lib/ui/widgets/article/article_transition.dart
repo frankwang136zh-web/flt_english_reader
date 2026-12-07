@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:figma_squircle/figma_squircle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -150,13 +153,53 @@ class ArticleContentFade extends StatelessWidget {
   }
 }
 
-/// 使用 Cupertino 原生返回手势控制器处理进度、速度阈值和取消恢复。
+/// 列表卡片的辅助内容与同一个路由进度联动。
+/// 返回完成度 0～50% 隐藏，50～100% 渐显；反向拖动自然反向淡出。
+class ArticleCardContentFade extends StatelessWidget {
+  const ArticleCardContentFade({
+    super.key,
+    required this.animation,
+    required this.child,
+  });
+  final Animation<double>? animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = this.animation;
+    if (animation == null) return child;
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final opacity =
+            1 -
+            const Interval(
+              0,
+              0.5,
+              curve: Curves.easeInOutCubic,
+            ).transform(animation.value);
+        return IgnorePointer(
+          ignoring: opacity < 1,
+          child: Opacity(opacity: opacity, child: child),
+        );
+      },
+    );
+  }
+}
+
+/// 卡片退场先准备 Hero 位置，再按 Cupertino 的进度、速度阈值取消或返回。
 class ArticleExpandRoute<T> extends CupertinoPageRoute<T> {
-  ArticleExpandRoute({required Widget page, required this.sourceRect})
-    : super(
-        builder: (_) => page,
-        settings: const RouteSettings(name: 'ArticleDetailPage'),
-      );
+  ArticleExpandRoute({
+    required Widget page,
+    required this.sourceRect,
+    this.sourceCardContent,
+    this.sourceCardContentRect,
+    this.sourceCardContentViewport,
+  }) : super(
+         builder: (_) => page,
+         settings: const RouteSettings(name: 'ArticleDetailPage'),
+       );
 
   // 卡片展开覆盖在静止的列表上，不参与底层页面的 push/parallax 联动。
   // 该协议只切断 previousRoute.secondaryAnimation，不影响本路由的
@@ -165,6 +208,56 @@ class ArticleExpandRoute<T> extends CupertinoPageRoute<T> {
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
 
   final Rect sourceRect;
+  final Widget? sourceCardContent;
+  final Rect? sourceCardContentRect;
+  final Rect? sourceCardContentViewport;
+
+  /// 在发出 Navigator 手势通知、测量 Hero 前完成正文回顶。
+  Future<void> Function()? prepareBackGesture;
+  VoidCallback? cancelBackGesturePreparation;
+
+  void _startPreparedGesture(double progress) {
+    navigator!.didStartUserGesture();
+    _updatePreparedGesture(progress);
+  }
+
+  void _updatePreparedGesture(double progress) =>
+      controller!.value = 1 - progress;
+
+  Future<void> _finishPreparedGesture(
+    double velocity, {
+    bool cancel = false,
+  }) async {
+    final nav = navigator!;
+    final animationController = controller!;
+    final pop =
+        !cancel &&
+        (isCurrent
+            ? (velocity.abs() >= 1
+                  ? velocity > 0
+                  : animationController.value <= 0.5)
+            : !isActive);
+    if (pop && isCurrent) nav.pop();
+    try {
+      final completion = pop
+          ? animationController.animateBack(
+              0,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.fastEaseInToSlowEaseOut,
+            )
+          : animationController.animateTo(
+              1,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.fastEaseInToSlowEaseOut,
+            );
+      await completion.orCancel;
+    } on TickerCanceled {
+      // 路由被外部移除时仍须结束 Navigator 手势状态。
+    } finally {
+      if (nav.mounted) nav.didStopUserGesture();
+    }
+  }
+
   final ValueNotifier<bool> _cardReturn = ValueNotifier(true);
 
   void setCardReturnEnabled(bool enabled) => _cardReturn.value = enabled;
@@ -210,13 +303,53 @@ class ArticleExpandRoute<T> extends CupertinoPageRoute<T> {
             );
           },
         );
-        // 保留父路由的边缘手势检测，只固定其横向位移动画。
-        // 真正的路由 animation 仍由原生手势控制，并驱动裁剪和 Hero。
-        return super.buildTransitions(
-          context,
-          const AlwaysStoppedAnimation(1),
-          secondaryAnimation,
-          expanded,
+        // 先等待回顶动画和布局，再通知 Navigator 开始交互式 Hero。
+        // 非卡片退场仍使用上方的 Cupertino 原生返回手势。
+        return CupertinoPageTransition(
+          primaryRouteAnimation: const AlwaysStoppedAnimation(1),
+          secondaryRouteAnimation: secondaryAnimation,
+          linearTransition: true,
+          child: _PreparedBackGesture(
+            route: this,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                expanded,
+                // 原卡片仍在详情页下方。把同一组辅助内容绘制到可见层，
+                // 坐标固定，不随 Hero 移动，避免渐显被不透明详情背景遮住。
+                if (sourceCardContent != null && sourceCardContentRect != null)
+                  Positioned.fill(
+                    key: const ValueKey('article-card-content-overlay'),
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: ClipPath(
+                          clipper: _CardClipper(
+                            sourceCardContentViewport ??
+                                (Offset.zero & MediaQuery.sizeOf(context)),
+                            0,
+                          ),
+                          child: Stack(
+                            children: [
+                              Positioned.fromRect(
+                                rect: sourceCardContentRect!,
+                                child: ArticleCardContentFade(
+                                  animation: animation,
+                                  // 转场层在详情页的 Material 之外，需要自己的文字默认样式。
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: sourceCardContent!,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -226,6 +359,134 @@ class ArticleExpandRoute<T> extends CupertinoPageRoute<T> {
   void dispose() {
     _cardReturn.dispose();
     super.dispose();
+  }
+}
+
+/// 缓存回顶期间的拖动和松手事件；准备完成后仍衔接同一次返回手势。
+class _PreparedBackGesture extends StatefulWidget {
+  const _PreparedBackGesture({required this.route, required this.child});
+  final ArticleExpandRoute<dynamic> route;
+  final Widget child;
+  @override
+  State<_PreparedBackGesture> createState() => _PreparedBackGestureState();
+}
+
+class _PreparedBackGestureState extends State<_PreparedBackGesture> {
+  bool _busy = false;
+  bool _started = false;
+  bool _released = false;
+  bool _cancelled = false;
+  double _progress = 0;
+  double _velocity = 0;
+
+  double _logical(double value) =>
+      Directionality.of(context) == TextDirection.rtl ? -value : value;
+
+  void _start(DragStartDetails details) {
+    if (_busy || !widget.route.popGestureEnabled) return;
+    _busy = true;
+    _started = _released = _cancelled = false;
+    _progress = _velocity = 0;
+    unawaited(_prepare());
+  }
+
+  Future<void> _prepare() async {
+    final route = widget.route;
+    try {
+      final prepare = route.prepareBackGesture;
+      if (prepare != null) await prepare();
+      if (!mounted || !route.isCurrent || _cancelled) {
+        route.cancelBackGesturePreparation?.call();
+        _busy = false;
+        return;
+      }
+      _started = true;
+      route._startPreparedGesture(_progress);
+      if (_released) unawaited(_finish());
+    } catch (error, stack) {
+      _busy = false;
+      route.cancelBackGesturePreparation?.call();
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'article transition',
+          context: ErrorDescription('while preparing a back gesture'),
+        ),
+      );
+    }
+  }
+
+  void _update(DragUpdateDetails details) {
+    if (!_busy || _released) return;
+    _progress =
+        (_progress +
+                _logical(details.primaryDelta!) /
+                    MediaQuery.sizeOf(context).width)
+            .clamp(0, 1);
+    if (_started) widget.route._updatePreparedGesture(_progress);
+  }
+
+  void _end(DragEndDetails details) {
+    if (!_busy) return;
+    _released = true;
+    _velocity =
+        _logical(details.velocity.pixelsPerSecond.dx) /
+        MediaQuery.sizeOf(context).width;
+    if (_started) unawaited(_finish());
+  }
+
+  void _cancel() {
+    if (!_busy) return;
+    _released = _cancelled = true;
+    if (_started) unawaited(_finish());
+  }
+
+  Future<void> _finish() async {
+    try {
+      await widget.route._finishPreparedGesture(_velocity, cancel: _cancelled);
+    } finally {
+      _busy = _started = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    // 回顶尚未完成时，route 还未进入 Navigator 的手势状态。
+    // 已开始的手势交由完成动画负责配对 didStopUserGesture。
+    if (_busy && !_started) widget.route.cancelBackGesturePreparation?.call();
+    if (_started && !_released) {
+      _cancelled = true;
+      unawaited(_finish());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+    final safeEdge = Directionality.of(context) == TextDirection.ltr
+        ? padding.left
+        : padding.right;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          bottom: 0,
+          width: math.max(20, safeEdge),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: _start,
+            onHorizontalDragUpdate: _update,
+            onHorizontalDragEnd: _end,
+            onHorizontalDragCancel: _cancel,
+          ),
+        ),
+      ],
+    );
   }
 }
 

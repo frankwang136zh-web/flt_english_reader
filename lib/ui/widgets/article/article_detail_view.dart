@@ -95,6 +95,95 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
     }
   }
 
+  NavigatorState? _gestureNavigator;
+  ArticleExpandRoute<dynamic>? _gestureRoute;
+  double? _backGestureOffset;
+  bool _restoringBackGesturePosition = false;
+
+  Future<void> _prepareAnimatedBackGesture() async {
+    if (!mounted ||
+        _deactivated ||
+        !widget.isActive ||
+        _backGestureOffset != null ||
+        !_scrollController.hasClients) {
+      return;
+    }
+    // 临时回顶不更新阅读记录；只让 Hero 平滑回到可见区域。
+    _reporter.setActive(false);
+    _analyticsTracker?.setActive(false);
+    _backGestureOffset = _scrollController.offset;
+    _restoreTimer?.cancel();
+    _restoreTimer = null;
+    final top = _scrollController.position.minScrollExtent;
+    if (_scrollController.offset != top) {
+      await _scrollController.animateTo(
+        top,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    // animateTo 完成后再等布局结束，保证 HeroController 读取的是顶部坐标。
+    if (mounted && !_deactivated) await WidgetsBinding.instance.endOfFrame;
+  }
+
+  Future<void> _restoreBackGesturePosition() async {
+    final offset = _backGestureOffset;
+    if (!mounted ||
+        _deactivated ||
+        offset == null ||
+        _restoringBackGesturePosition) {
+      return;
+    }
+    _restoringBackGesturePosition = true;
+    try {
+      if (_scrollController.hasClients) {
+        final position = _scrollController.position;
+        final target = offset.clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        );
+        if (position.pixels != target) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          if (!mounted ||
+              _deactivated ||
+              !widget.isActive ||
+              !_scrollController.hasClients ||
+              _gestureRoute?.isCurrent != true) {
+            return;
+          }
+          await _scrollController.animateTo(
+            target,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      }
+    } finally {
+      _restoringBackGesturePosition = false;
+      _backGestureOffset = null;
+      if (mounted && !_deactivated) _syncReadingActivity();
+    }
+  }
+
+  void _onBackGestureChanged() {
+    if (_gestureNavigator?.userGestureInProgress == false &&
+        _gestureRoute?.isCurrent == true) {
+      _restoreBackGesturePosition();
+    }
+  }
+
+  void _bindBackGesturePreparation() {
+    final route = _gestureRoute;
+    if (route == null) return;
+    if (widget.isActive && widget.heroScope != null) {
+      route.prepareBackGesture = _prepareAnimatedBackGesture;
+      route.cancelBackGesturePreparation = _restoreBackGesturePosition;
+    } else if (route.prepareBackGesture == _prepareAnimatedBackGesture) {
+      route.prepareBackGesture = null;
+      route.cancelBackGesturePreparation = null;
+    }
+  }
+
   bool _deactivated = false;
   bool _hasReadSession = false;
   bool _userScrollInProgress = false;
@@ -127,6 +216,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
   void _sampleReadingPosition() {
     if (!mounted ||
         !_hasReadSession ||
+        _backGestureOffset != null ||
         _deactivated ||
         !_scrollController.hasClients ||
         !_scrollController.position.hasContentDimensions) {
@@ -165,7 +255,11 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
         _routeAnimation == null ||
         _routeAnimation!.status == AnimationStatus.completed;
     final active =
-        widget.isActive && _foreground && (route?.isCurrent ?? true) && ready;
+        widget.isActive &&
+        _foreground &&
+        (route?.isCurrent ?? true) &&
+        ready &&
+        _backGestureOffset == null;
     if (active && !_hasReadSession) {
       _hasReadSession = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -235,7 +329,20 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
     super.didChangeDependencies();
     final sizes = AppSizes.of(context);
     _readingTopInset = sizes.safeTop + sizes.navigationBarHeight + 10;
-    final animation = ModalRoute.of(context)?.animation;
+    final route = ModalRoute.of(context);
+    final navigator = route is ArticleExpandRoute ? route.navigator : null;
+    if (_gestureNavigator != navigator) {
+      _gestureNavigator?.userGestureInProgressNotifier.removeListener(
+        _onBackGestureChanged,
+      );
+      _gestureNavigator = navigator;
+      navigator?.userGestureInProgressNotifier.addListener(
+        _onBackGestureChanged,
+      );
+    }
+    _gestureRoute = route is ArticleExpandRoute ? route : null;
+    _bindBackGesturePreparation();
+    final animation = route?.animation;
     if (_routeAnimation != animation) {
       _routeAnimation?.removeStatusListener(_onRouteStatus);
       _routeAnimation = animation;
@@ -302,6 +409,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
   @override
   void didUpdateWidget(covariant ArticleDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _bindBackGesturePreparation();
     if (oldWidget.articleModel.id != widget.articleModel.id ||
         (!oldWidget.isActive && widget.isActive)) {
       _offeredContinue = false;
@@ -397,6 +505,13 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
     WidgetsBinding.instance.removeObserver(this);
     _restoreTimer?.cancel();
     _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _gestureNavigator?.userGestureInProgressNotifier.removeListener(
+      _onBackGestureChanged,
+    );
+    if (_gestureRoute?.prepareBackGesture == _prepareAnimatedBackGesture) {
+      _gestureRoute?.prepareBackGesture = null;
+      _gestureRoute?.cancelBackGesturePreparation = null;
+    }
     _scrollController.removeListener(_updateReadingProgress);
     _scrollController.dispose();
     super.dispose();
