@@ -1,3 +1,4 @@
+import 'package:flutter_english_reader/ui/pages/debug/analytics_debug_page.dart';
 import 'package:flutter_english_reader/services/local_auth_service.dart';
 import 'dart:convert';
 import 'package:flutter_english_reader/utils/common_storage.dart';
@@ -103,6 +104,13 @@ class _MinePageState extends ConsumerState<MinePage> {
                           icon: Icons.book_outlined,
                         ),
                         CommonListCell(title: '习题本', icon: Icons.book_outlined),
+                        CommonListCell(
+                          title: '埋点与阅读漏斗',
+                          icon: Icons.analytics_outlined,
+                          onPressed: () => CommonNavigatorService.instance.push(
+                            const AnalyticsDebugPage(),
+                          ),
+                        ),
                       ],
                     ),
                   ),

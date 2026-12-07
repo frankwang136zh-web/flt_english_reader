@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:flutter_english_reader/services/analytics/analytics_event.dart';
+import 'package:flutter_english_reader/services/analytics/analytics_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_english_reader/model/models/article_model.dart';
 import 'package:flutter_english_reader/model/riverpods/article_favorites_provider.dart';
@@ -31,10 +34,20 @@ class _ArticleFavoriteButtonState extends ConsumerState<ArticleFavoriteButton> {
   Future<void> _toggle() async {
     if (_saving) return;
     setState(() => _saving = true);
+    final analytics = ref.read(analyticsProvider);
+    final analyticsContext = analytics?.captureContext();
     try {
       final added = await ref
           .read(articleFavoritesProvider.notifier)
           .toggle(widget.article);
+      if (added != null && analytics != null) {
+        unawaited(
+          analytics.track(AnalyticsEventName.articleCollect, {
+            'article_id': widget.article.id,
+            'action': added ? 'add' : 'remove',
+          }, context: analyticsContext),
+        );
+      }
       if (added == true) appEventBus.fire(const ShowFavoriteAnimationEvent());
     } catch (_) {
       if (mounted) {

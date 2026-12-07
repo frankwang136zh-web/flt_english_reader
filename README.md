@@ -12,15 +12,7 @@ flutter pub get --enforce-lockfile
 flutter run
 ```
 
-本地词典不需要 API Key。AI 翻译和测验需要配置：
-
-```bash
-cp config/deepseek.example.json config/deepseek.local.json
-# 在本地文件中填写 DEEPSEEK_API_KEY
-flutter run --dart-define-from-file=config/deepseek.local.json
-```
-
-本地密钥文件已被 Git 忽略。不要在代码、测试、日志或提交中填写真实密钥。客户端注入的密钥仍会进入安装包；正式发布应通过服务端代理调用 AI。
+本地词典不需要 API Key。AI 翻译和测验直接使用 `lib/services/deepseek_service.dart` 中构造函数的默认 `apiKey`，更换密钥时修改该字符串即可。默认模型为 `deepseek-chat`，无需环境变量注入，直接运行 `flutter run`。
 
 模型变更后生成 JSON 序列化代码：
 
@@ -41,7 +33,6 @@ lib/
   ui/widgets/                共享组件与业务组件
   utils/                     配置存储、主题与工具
 assets/                      文章、词典、字体与动画
-config/                      无密钥配置示例
 scripts/check.sh             本地质量检查入口
 test/                        数据库、业务流程和 Widget 测试
 .github/workflows/           GitHub Actions
@@ -87,7 +78,7 @@ flutter build apk --debug
 Android 发布包：
 
 ```bash
-flutter build appbundle --release --dart-define-from-file=config/deepseek.local.json
+flutter build appbundle --release
 # build/app/outputs/bundle/release/app-release.aab
 ```
 
@@ -96,7 +87,7 @@ flutter build appbundle --release --dart-define-from-file=config/deepseek.local.
 iOS 在 Xcode 打开 `ios/Runner.xcworkspace`，设置唯一 Bundle ID、开发者 Team 和签名，随后构建：
 
 ```bash
-flutter build ipa --release --dart-define-from-file=config/deepseek.local.json
+flutter build ipa --release
 ```
 
 使用 Xcode Organizer 将 Archive 上传至 App Store Connect，先进行 TestFlight 验证，再完善截图、隐私声明、审核说明并提交审核。IPA 构建需要有效签名与开发者环境。本文提供发布操作流程，不表示已完成商店上架或 release 构建验证。
@@ -106,3 +97,7 @@ flutter build ipa --release --dart-define-from-file=config/deepseek.local.json
 `DBManager.registerUser` 在本机 SQLite 注册邮箱账号，邮箱去除首尾空白并转小写；密码使用独立随机盐与 PBKDF2-HMAC-SHA256 哈希保存。`DBManager.loginUser` 校验凭据，返回不含密码的用户模型。
 
 该功能用于本地演示，不提供服务端认证或邮件验证。具体业务行为以代码和测试为准。
+
+## 本地埋点与阅读漏斗
+
+「我的 → 埋点与阅读漏斗」可查看本地待上报队列、上报结果和「打开 → 阅读满10秒 → 读完」漏斗。SQLite 模拟接收端无需服务器，支持离线缓存、退避重试、冷启动补报与事件去重。事件字典、统计口径、演示步骤和分析 SQL 见 [埋点说明](docs/analytics.md)。

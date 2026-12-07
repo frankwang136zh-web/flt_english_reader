@@ -105,14 +105,11 @@ class PhraseTranslation {
 }
 
 /// 实例由使用方持有并在不再需要时 close；不要在 build 中重复创建。
-/// Key 通过 --dart-define-from-file=config/deepseek.local.json 注入。
+/// 作业演示：API Key 在构造函数默认参数中明文配置。
 class DeepSeekService {
   DeepSeekService({
-    String apiKey = const String.fromEnvironment('DEEPSEEK_API_KEY'),
-    this.model = const String.fromEnvironment(
-      'DEEPSEEK_MODEL',
-      defaultValue: 'deepseek-chat',
-    ),
+    String apiKey = "sk-6234ce4d2b5a405f99d3022c3b0b7a74",
+    this.model = 'deepseek-chat',
     http.Client? client,
     this.timeout = const Duration(seconds: 60),
   }) : _apiKey = apiKey,
@@ -193,7 +190,7 @@ JSON 示例：{"phrase":"give up","translation":"放弃","explanation":"表示�
     double temperature = 0.2,
   }) async {
     if (_apiKey.trim().isEmpty) {
-      throw const DeepSeekException('未配置 DEEPSEEK_API_KEY');
+      throw const DeepSeekException('请在 DeepSeekService 中填写 API Key');
     }
     if (requiredInput.trim().isEmpty) {
       throw ArgumentError('待处理文本不能为空');

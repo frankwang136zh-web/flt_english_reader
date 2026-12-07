@@ -1,3 +1,5 @@
+import 'package:flutter_english_reader/services/analytics/analytics_service.dart';
+import 'package:flutter_english_reader/services/analytics/reading_tracker.dart';
 import 'package:flutter_english_reader/utils/article_settings_storage.dart';
 import 'package:flutter_english_reader/model/models/article_reading_record_model.dart';
 import 'package:flutter_english_reader/utils/article_reading_progress_reporter.dart';
@@ -24,6 +26,7 @@ class ArticleDetailView extends ConsumerStatefulWidget {
     super.key,
     required this.articleModel,
     this.onProgressChanged,
+    this.analyticsSource = 'unknown',
     this.onContinueAvailable,
     this.onUserScrolled,
     this.recordModel,
@@ -34,6 +37,7 @@ class ArticleDetailView extends ConsumerStatefulWidget {
   });
 
   final ArticleModel articleModel;
+  final String analyticsSource;
   final ArticleReadingRecordModel? recordModel;
   final Object? heroScope;
   final int heroIndex;
@@ -50,6 +54,47 @@ class ArticleDetailView extends ConsumerStatefulWidget {
 class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
     with WidgetsBindingObserver {
   late ArticleReadingProgressReporter _reporter;
+  ReadingTracker? _analyticsTracker;
+
+  void _createAnalyticsTracker() {
+    _analyticsTracker?.close();
+    final analytics = ref.read(analyticsProvider);
+    _analyticsTracker = analytics == null
+        ? null
+        : ReadingTracker(
+            analytics: analytics,
+            articleId: widget.articleModel.id,
+            source: widget.analyticsSource,
+          );
+  }
+
+  void _updateAnalyticsDepth() {
+    if (!mounted || !widget.isActive || _paragraphKeys.isEmpty) return;
+    final first = _paragraphKeys.first.currentContext?.findRenderObject();
+    final last = _paragraphKeys.last.currentContext?.findRenderObject();
+    final root = context.findRenderObject();
+    if (first is! RenderBox ||
+        last is! RenderBox ||
+        root is! RenderBox ||
+        !first.attached ||
+        !last.attached ||
+        !root.attached ||
+        !first.hasSize ||
+        !last.hasSize ||
+        !root.hasSize) {
+      return;
+    }
+    final start = first.localToGlobal(Offset.zero).dy + 10;
+    final end = last.localToGlobal(Offset(0, last.size.height)).dy;
+    final bottom =
+        root.localToGlobal(Offset(0, root.size.height)).dy -
+        AppSizes.of(context).safeBottom -
+        68;
+    if (end > start) {
+      _analyticsTracker?.updateDepth((bottom - start) / (end - start));
+    }
+  }
+
   bool _deactivated = false;
   bool _hasReadSession = false;
   bool _userScrollInProgress = false;
@@ -59,6 +104,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
   double _readingTopInset = 60;
 
   void _createReporter() {
+    _createAnalyticsTracker();
     _hasReadSession = false;
     _userScrollInProgress = false;
     final records = ref.read(readingRecordsProvider.notifier);
@@ -129,6 +175,12 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
       });
     }
     _reporter.setActive(active);
+    _analyticsTracker?.setActive(active);
+    if (active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_deactivated) _updateAnalyticsDepth();
+      });
+    }
   }
 
   @override
@@ -260,6 +312,11 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
       unawaited(_reporter.dispose().catchError(_reportError));
       _createReporter();
     }
+    if (oldWidget.articleModel.id == widget.articleModel.id &&
+        oldWidget.isActive != widget.isActive) {
+      // 切换文章后再次返回算新的阅读访问，预加载页面不发送打开事件。
+      _createAnalyticsTracker();
+    }
     _syncReadingActivity();
     if (oldWidget.articleModel != widget.articleModel ||
         (!oldWidget.isActive && widget.isActive)) {
@@ -286,6 +343,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
     if (!mounted || !widget.isActive || !_scrollController.hasClients) return;
     final position = _scrollController.position;
     if (!position.hasContentDimensions) return;
+    _updateAnalyticsDepth();
     final extent = position.maxScrollExtent - position.minScrollExtent;
     final progress = extent > 0
         ? ((position.pixels - position.minScrollExtent) / extent).clamp(
@@ -318,6 +376,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
   void deactivate() {
     _sampleReadingPosition();
     _reporter.setActive(false);
+    _analyticsTracker?.setActive(false);
     _deactivated = true;
     super.deactivate();
   }
@@ -333,6 +392,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
 
   @override
   void dispose() {
+    _analyticsTracker?.close();
     unawaited(_reporter.dispose().catchError(_reportError));
     WidgetsBinding.instance.removeObserver(this);
     _restoreTimer?.cancel();
@@ -375,6 +435,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
               _offeredContinue = true;
               widget.onUserScrolled?.call();
               _reporter.markUserScrolled();
+              _analyticsTracker?.interact();
             }
             if (notification is ScrollEndNotification) {
               _userScrollInProgress = false;
@@ -608,6 +669,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
 
   void _onPressedTranslateMenu(String word, int paragraphIndex) {
     if (word.trim().isEmpty) return;
+    _analyticsTracker?.lookup(word);
     TranslatePopup.present(
       word,
       articleModel: widget.articleModel,

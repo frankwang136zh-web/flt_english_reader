@@ -1,3 +1,4 @@
+import 'package:flutter_english_reader/services/analytics/analytics_service.dart';
 import 'package:flutter_english_reader/ui/widgets/common/celebration_animation_view.dart';
 import 'package:flutter_english_reader/ui/widgets/common/favorite_animation_view.dart';
 import '../services/common_navigator_service.dart';
@@ -31,6 +32,13 @@ class _AppContainerState extends ConsumerState<AppContainer>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    ref
+        .read(analyticsProvider)
+        ?.setForeground(state == AppLifecycleState.resumed);
   }
 
   @override

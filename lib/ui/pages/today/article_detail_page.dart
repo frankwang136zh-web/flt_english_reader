@@ -265,6 +265,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
               itemBuilder: (context, index) => ArticleDetailView(
                 key: ValueKey(index),
                 articleModel: widget.articleList[index].articleInfo,
+                analyticsSource: widget.source.name,
                 recordModel: records != null
                     ? records[widget.articleList[index].articleInfo.id]
                     : widget.articleList[index].recordModel?.ownerId == ownerId
