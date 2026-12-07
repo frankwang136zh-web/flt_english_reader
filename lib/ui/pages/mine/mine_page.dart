@@ -1,3 +1,7 @@
+import 'package:flutter_english_reader/services/local_auth_service.dart';
+import 'dart:convert';
+import 'package:flutter_english_reader/utils/common_storage.dart';
+import 'login/login_page.dart';
 import 'package:flutter_english_reader/ui/pages/mine/reading_history_page.dart';
 import 'package:flutter_english_reader/services/common_navigator_service.dart';
 import 'package:flutter_english_reader/ui/pages/mine/new_words_notebook_page.dart';
@@ -22,6 +26,27 @@ class MinePage extends ConsumerStatefulWidget {
 }
 
 class _MinePageState extends ConsumerState<MinePage> {
+  bool _loggingOut = false;
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+    setState(() => _loggingOut = true);
+    try {
+      await LocalAuthService.logout();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('登出失败，请重试')));
+      }
+    } finally {
+      if (mounted) {
+        ref.read(AppProvider.config.notifier).updateLoginStatus();
+        setState(() => _loggingOut = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     AppColors colors = AppColors.colorWithTheme(
@@ -49,7 +74,12 @@ class _MinePageState extends ConsumerState<MinePage> {
                     height: sizes.safeTop + sizes.navigationBarHeight + 10,
                   ),
                 ),
-                SliverToBoxAdapter(child: _profileSectionView(colors, false)),
+                SliverToBoxAdapter(
+                  child: _profileSectionView(
+                    colors,
+                    ref.watch(AppProvider.config).hasLogin,
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: CommonRoundedContainer(
                     margin: .only(top: 15),
@@ -125,10 +155,49 @@ class _MinePageState extends ConsumerState<MinePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (hasLogin) {
-          //
-          return Container();
+          final raw = CommonStorage.getInstance().loginUser();
+          final user = raw == null
+              ? <String, dynamic>{}
+              : jsonDecode(raw) as Map<String, dynamic>;
+          return CommonRoundedContainer(
+            width: constraints.maxWidth,
+            backgroundColor: colors.card,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CommonText(
+                          user['userName'] as String? ?? '已登录',
+                          color: colors.textPrimary,
+                          type: .xlarge,
+                          fontWeight: .w500,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _loggingOut ? null : _logout,
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.blue,
+                        ),
+                        child: Text(_loggingOut ? '正在登出…' : '登出'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  CommonText(
+                    user['email'] as String? ?? '',
+                    color: colors.textSecondary,
+                    type: .medium,
+                  ),
+                ],
+              ),
+            ),
+          );
         } else {
-          return Container(
+          return SizedBox(
             width: constraints.maxWidth,
             child: Column(
               crossAxisAlignment: .start,
@@ -141,6 +210,9 @@ class _MinePageState extends ConsumerState<MinePage> {
                 ),
                 SizedBox(height: 10),
                 CommonOpacityButton(
+                  onPress: () => CommonNavigatorService.instance.present(
+                    const LoginPage(),
+                  ),
                   child: CommonRoundedContainer(
                     width: .infinity,
                     height: 50,

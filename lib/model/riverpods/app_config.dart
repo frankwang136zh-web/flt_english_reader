@@ -202,8 +202,7 @@ class AppConfigState extends Equatable {
       currentLanguage: storage.isFllowSystemLanguage()
           ? AppLanguage.fromSystem()
           : AppLanguage.fromStorage(storage.currentLanguage()),
-      //TODO:
-      hasLogin: false,
+      hasLogin: storage.loginUser() != null,
     );
   }
 

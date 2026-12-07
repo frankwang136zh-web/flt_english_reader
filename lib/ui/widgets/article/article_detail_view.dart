@@ -24,6 +24,8 @@ class ArticleDetailView extends ConsumerStatefulWidget {
     super.key,
     required this.articleModel,
     this.onProgressChanged,
+    this.onContinueAvailable,
+    this.onUserScrolled,
     this.recordModel,
     this.isActive = true,
     this.heroScope,
@@ -38,6 +40,8 @@ class ArticleDetailView extends ConsumerStatefulWidget {
   final int? initialParagraphIndex;
   final bool isActive;
   final ValueChanged<double>? onProgressChanged;
+  final ValueChanged<VoidCallback>? onContinueAvailable;
+  final VoidCallback? onUserScrolled;
 
   @override
   ConsumerState<ArticleDetailView> createState() => _ArticleDetailViewState();
@@ -147,6 +151,30 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
   bool _metricsUpdateScheduled = false;
   List<GlobalKey> _paragraphKeys = [];
   Animation<double>? _routeAnimation;
+  bool _offeredContinue = false;
+
+  void _offerContinue() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.isActive || _offeredContinue) return;
+      final record = widget.recordModel;
+      if (record == null || record.progress <= 0 || record.isDeleted) return;
+      _offeredContinue = true;
+      widget.onContinueAvailable?.call(() {
+        if (!mounted || !widget.isActive || !_scrollController.hasClients) {
+          return;
+        }
+        final position = _scrollController.position;
+        _scrollController.animateTo(
+          position.minScrollExtent +
+              (position.maxScrollExtent - position.minScrollExtent) *
+                  record.progress,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      });
+    });
+  }
+
   Timer? _restoreTimer;
   bool _restoredParagraph = false;
 
@@ -208,6 +236,7 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
   void initState() {
     super.initState();
     _createReporter();
+    _offerContinue();
     WidgetsBinding.instance.addObserver(this);
     aritcleParagraphs = widget.articleModel.paragraphs;
     _paragraphKeys = List.generate(
@@ -221,6 +250,11 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
   @override
   void didUpdateWidget(covariant ArticleDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.articleModel.id != widget.articleModel.id ||
+        (!oldWidget.isActive && widget.isActive)) {
+      _offeredContinue = false;
+    }
+    _offerContinue();
     if (oldWidget.articleModel.id != widget.articleModel.id) {
       _sampleReadingPosition();
       unawaited(_reporter.dispose().catchError(_reportError));
@@ -338,6 +372,8 @@ class _ArticleDetailViewState extends ConsumerState<ArticleDetailView>
             if (notification is ScrollUpdateNotification &&
                 (notification.dragDetails != null || _userScrollInProgress) &&
                 (notification.scrollDelta ?? 0) != 0) {
+              _offeredContinue = true;
+              widget.onUserScrolled?.call();
               _reporter.markUserScrolled();
             }
             if (notification is ScrollEndNotification) {

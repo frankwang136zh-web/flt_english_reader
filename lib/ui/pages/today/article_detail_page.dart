@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'package:flutter_english_reader/ui/widgets/common/common_scale_button.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_rounded_container.dart';
+import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/utils/article_settings_storage.dart';
 import 'package:flutter_english_reader/model/riverpods/reading_progress_provider.dart';
 import 'package:flutter_english_reader/model/riverpods/article_favorites_provider.dart';
@@ -61,6 +65,21 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   final CircleProgressController _readingProgress = CircleProgressController();
   late final PageController _pageController;
   late int _currentIndex;
+  Timer? _continueTimer;
+  VoidCallback? _resumeReading;
+
+  void _hideContinue() {
+    _continueTimer?.cancel();
+    if (mounted && _resumeReading != null) {
+      setState(() => _resumeReading = null);
+    }
+  }
+
+  void _showContinue(VoidCallback resume) {
+    _continueTimer?.cancel();
+    setState(() => _resumeReading = resume);
+    _continueTimer = Timer(const Duration(seconds: 3), _hideContinue);
+  }
 
   @override
   void initState() {
@@ -71,6 +90,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
   void _onPageChanged(int index) {
     if (_currentIndex == index) return;
+    _hideContinue();
     _readingProgress.reset(animated: true);
     setState(() => _currentIndex = index);
     // PageView 在布局阶段发出回调，下一帧更新祖先路由的转场模式。
@@ -96,6 +116,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
   @override
   void dispose() {
+    _continueTimer?.cancel();
     _pageController.dispose();
     _readingProgress.dispose();
     super.dispose();
@@ -129,7 +150,36 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 child: Row(
                   spacing: 15,
                   children: [
-                    _readingProgreesIndicator(),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 250),
+                      alignment: Alignment.centerLeft,
+                      child: _resumeReading == null
+                          ? _readingProgreesIndicator()
+                          : CommonScaleButton(
+                              onPress: () {
+                                final resume = _resumeReading;
+                                _hideContinue();
+                                resume?.call();
+                              },
+                              child: CommonRoundedContainer(
+                                height: 48,
+                                cornerRadius: 24,
+                                backgroundColor: colors.card,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                  ),
+                                  child: Center(
+                                    child: CommonText(
+                                      '继续阅读',
+                                      color: colors.textPrimary,
+                                      type: .large,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
                     Spacer(),
                     if (widget.canSwitchArticles && _currentIndex > 0)
                       CommonCircleButton(
@@ -230,6 +280,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                     ? widget.heroScope
                     : null,
                 heroIndex: index,
+                onContinueAvailable: (resume) {
+                  if (mounted && index == _currentIndex) _showContinue(resume);
+                },
+                onUserScrolled: () {
+                  if (index == _currentIndex) _hideContinue();
+                },
                 onProgressChanged: (progress) {
                   if (mounted && index == _currentIndex) {
                     _readingProgress.updateProgress(progress);
