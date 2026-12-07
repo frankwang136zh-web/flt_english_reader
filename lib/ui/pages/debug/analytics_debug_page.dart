@@ -102,21 +102,6 @@ class _AnalyticsDebugPageState extends ConsumerState<AnalyticsDebugPage> {
     ),
   );
 
-  Widget _iconButton(
-    AppColors colors,
-    IconData icon,
-    String label,
-    VoidCallback onPress,
-  ) => Semantics(
-    label: label,
-    child: _button(
-      colors,
-      padding: const EdgeInsets.all(12),
-      onPress: onPress,
-      child: Icon(icon, color: colors.blue, size: 22),
-    ),
-  );
-
   void _showEvent(AppColors colors, Map<String, Object?> row) {
     final json = const JsonEncoder.withIndent(
       '  ',
@@ -333,11 +318,7 @@ class _AnalyticsDebugPageState extends ConsumerState<AnalyticsDebugPage> {
               backType: .back,
               tralingChild: CommonCircleButton(
                 onPressed: () => _reload,
-                child: Icon(
-                  Icons.refresh,
-                  color: colors.textPrimary,
-                  size: 28,
-                )
+                child: Icon(Icons.refresh, color: colors.textPrimary, size: 28),
               ),
             ),
           ),
