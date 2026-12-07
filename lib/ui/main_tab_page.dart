@@ -16,7 +16,6 @@ class MainTabPage extends StatefulWidget {
 
 class _MainTabPageState extends State<MainTabPage> {
   AppTabNavigatorType _selectedTab = AppTabNavigatorType.home;
-  String _keyword = '';
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +45,6 @@ class _MainTabPageState extends State<MainTabPage> {
                 selectedTab: _selectedTab,
                 onChanged: (tab) => setState(() => _selectedTab = tab),
                 onSearchSubmitted: (keyword) {
-                  setState(() => _keyword = keyword.trim());
                   FocusScope.of(context).unfocus();
                 },
               ),

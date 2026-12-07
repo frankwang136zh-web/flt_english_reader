@@ -108,7 +108,7 @@ class PhraseTranslation {
 /// Key 通过 --dart-define-from-file=config/deepseek.local.json 注入。
 class DeepSeekService {
   DeepSeekService({
-    String apiKey =  "sk-6234ce4d2b5a405f99d3022c3b0b7a74",
+    String apiKey = const String.fromEnvironment('DEEPSEEK_API_KEY'),
     this.model = const String.fromEnvironment(
       'DEEPSEEK_MODEL',
       defaultValue: 'deepseek-chat',

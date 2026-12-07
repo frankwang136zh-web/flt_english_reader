@@ -42,7 +42,4 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  Widget _profileSectionView() {
-    return Container();
-  }
 }

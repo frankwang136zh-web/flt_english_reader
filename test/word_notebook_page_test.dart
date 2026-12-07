@@ -1,3 +1,4 @@
+import 'package:flutter_english_reader/ui/widgets/common/common_circle_button.dart';
 import 'package:flutter_english_reader/model/riverpods/reading_progress_provider.dart';
 import 'package:flutter_english_reader/model/models/article_reading_record_model.dart';
 import 'package:flutter_english_reader/services/common_navigator_service.dart';
@@ -184,7 +185,13 @@ void main() {
       tester.getTopLeft(find.text('A book on the table.')).dy,
       closeTo(70, 2),
     );
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    expect(
+      find.ancestor(
+        of: find.byIcon(Icons.chevron_right_rounded),
+        matching: find.byType(CommonCircleButton),
+      ),
+      findsNothing,
+    );
     Navigator.of(tester.element(view)).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Book'));

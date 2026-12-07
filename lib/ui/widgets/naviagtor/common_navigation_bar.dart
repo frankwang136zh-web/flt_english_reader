@@ -3,9 +3,6 @@ import 'package:flutter_english_reader/model/riverpods/app_config.dart';
 import 'package:flutter_english_reader/services/common_navigator_service.dart';
 import 'package:flutter_english_reader/ui/widgets/common/art_text.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_circle_button.dart';
-import 'package:flutter_english_reader/ui/widgets/common/common_opacity_button.dart';
-import 'package:flutter_english_reader/ui/widgets/common/common_rounded_container.dart';
-import 'package:flutter_english_reader/ui/widgets/common/common_scale_button.dart';
 import 'package:flutter_english_reader/ui/widgets/common/common_text.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'package:flutter_english_reader/utils/sizes.dart';
@@ -21,10 +18,11 @@ class CommonNavigationBar extends ConsumerStatefulWidget {
   final Widget? tralingChild;
   final NavigationBarBackType backType;
   final bool isArtLeading;
-  Function()? onPressedBackButton; 
-  CommonNavigationBar({
+  final VoidCallback? onPressedBackButton;
+  const CommonNavigationBar({
     super.key,
     this.leadingTitle,
+    this.onPressedBackButton,
     this.centerTitle,
     this.tralingChild,
     this.backType = .none,

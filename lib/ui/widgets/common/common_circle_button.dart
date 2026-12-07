@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 
 class CommonCircleButton extends ConsumerStatefulWidget {
-  Widget child;
-  double size;
-  Function? onPressed;
-  CommonCircleButton({
+  final Widget child;
+  final double size;
+  final VoidCallback? onPressed;
+  const CommonCircleButton({
     super.key,
     required this.child,
     this.size = 48,

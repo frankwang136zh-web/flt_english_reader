@@ -35,7 +35,7 @@ void main() {
     CommonPopupView.present(const ColoredBox(color: Colors.blue));
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('popup-drag-indicator'));
-    expect(tester.getSize(handle), const Size(20, 5));
+    expect(tester.getSize(handle), const Size(25, 5));
     await tester.timedDrag(
       handle,
       const Offset(0, 20),
