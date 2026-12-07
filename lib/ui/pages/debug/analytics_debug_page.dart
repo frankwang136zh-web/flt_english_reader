@@ -317,7 +317,9 @@ class _AnalyticsDebugPageState extends ConsumerState<AnalyticsDebugPage> {
             child: CommonNavigationBar(
               backType: .back,
               tralingChild: CommonCircleButton(
-                onPressed: () => _reload,
+                onPressed: () {
+                  _reload();
+                },
                 child: Icon(Icons.refresh, color: colors.textPrimary, size: 28),
               ),
             ),
