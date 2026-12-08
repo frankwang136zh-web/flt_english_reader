@@ -203,6 +203,7 @@ flutter run -d <IOS_SIMULATOR_DEVICE_ID>
 | 找不到 `flutter` 命令或 SDK 版本不匹配 | 先安装指定版本 Flutter，并将其 `bin` 加入 PATH，再确认 `flutter --version` |
 | 提示找不到 `pubspec.yaml` | 切换到解压或 clone 后的项目根目录 |
 | 找不到设备、自动选择错误目标 | 启动 Android / iOS 模拟器或连接手机，执行 `flutter devices` 后用 `-d` 指定移动设备 |
+| Debug 模式下转场或滑动卡顿 | 普通 `flutter run` 默认使用 Debug 模式，转场和滑动可能比 Release 更容易掉帧。评估流畅度时，优先在真机上运行 `flutter run --profile`，或体验 Release 安装包。 |
 | 依赖锁定检查失败 | 确认 Flutter 版本与交付版本一致，检查网络和锁文件完整性；先保留错误日志，不要直接删锁文件或执行全量依赖升级 |
 | Android SDK / licenses / Java 错误 | 根据 `flutter doctor -v` 配置 SDK、许可证和实际使用的 JDK；SDK / NDK 缺失时安装构建日志要求的版本 |
 | iOS 提示 CocoaPods 或 Pods 缺失 | 确认 `pod --version` 可用，先执行 `flutter pub get`，再在 `ios/` 下执行 `pod install`；Xcode 打开 `.xcworkspace` |
