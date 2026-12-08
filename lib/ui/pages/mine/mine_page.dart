@@ -1,5 +1,5 @@
 import 'package:flutter_english_reader/ui/pages/debug/analytics_debug_page.dart';
-import 'package:flutter_english_reader/services/local_auth_service.dart';
+import 'package:flutter_english_reader/services/reader_auth_service.dart';
 import 'dart:convert';
 import 'package:flutter_english_reader/utils/common_storage.dart';
 import 'login/login_page.dart';
@@ -33,7 +33,7 @@ class _MinePageState extends ConsumerState<MinePage> {
     if (_loggingOut) return;
     setState(() => _loggingOut = true);
     try {
-      await LocalAuthService.logout();
+      await ReaderAuthService.logout();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(

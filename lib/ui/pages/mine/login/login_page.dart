@@ -2,8 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_english_reader/model/riverpods/app_config.dart';
-import 'package:flutter_english_reader/services/db_manager.dart';
-import 'package:flutter_english_reader/services/local_auth_service.dart';
+import 'package:flutter_english_reader/services/reader_auth_service.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'login_form.dart';
 import 'user_setup_page.dart';
@@ -40,19 +39,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     try {
       final email = _email.text.trim().toLowerCase();
       if (_registered) {
-        final user = await DBManager.instance.loginUser(
+        await ReaderAuthService.instance.login(
           email: email,
           password: _password.text,
         );
-        await LocalAuthService.createSession(user);
         if (!mounted) return;
         ref.read(AppProvider.config.notifier).updateLoginStatus();
         Navigator.of(context).pop(true);
         return;
       }
-      final existing = await DBManager.instance.getUserByEmail(email);
+      final existing = await ReaderAuthService.instance.isRegistered(email);
       if (!mounted) return;
-      if (existing != null) {
+      if (existing) {
         setState(() => _registered = true);
         return;
       }

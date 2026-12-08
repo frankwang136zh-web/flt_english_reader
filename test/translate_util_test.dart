@@ -13,10 +13,13 @@ void main() {
   test('local lookup, missing word fallback and phrase routing', () async {
     final calls = <Map<String, dynamic>>[];
     final client = MockClient((request) async {
-      final requestBody = jsonDecode(request.body);
-      final input =
-          jsonDecode(requestBody['messages'][1]['content'])
-              as Map<String, dynamic>;
+      final input = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(
+        request.url.path,
+        input.containsKey('phrase')
+            ? '/api/v1/phrases/translate'
+            : '/api/v1/words/lookup',
+      );
       calls.add(input);
       final result = input.containsKey('phrase')
           ? {
@@ -26,21 +29,14 @@ void main() {
             }
           : {'en': input['word'], 'n': '测试释义'};
       return http.Response(
-        jsonEncode({
-          'choices': [
-            {
-              'finish_reason': 'stop',
-              'message': {'content': jsonEncode(result)},
-            },
-          ],
-        }),
+        jsonEncode(result),
         200,
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
     addTearDown(client.close);
     final util = TranslateUtil.forTesting(
-      service: DeepSeekService(apiKey: 'test', client: client),
+      service: DeepSeekService(readAccessToken: () => 'test', client: client),
       bundle: rootBundle,
     );
     final local = await util.translate('  ABANDON! ');

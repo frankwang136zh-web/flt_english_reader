@@ -358,6 +358,16 @@ class _TranslatePopupState extends ConsumerState<TranslatePopup> {
                             );
                           }
                           if (snapshot.hasError) {
+                            final error = snapshot.error;
+                            if (error is DeepSeekException &&
+                                (error.statusCode == 401 ||
+                                    error.statusCode == 403)) {
+                              return CommonText(
+                                '请先登录后使用在线翻译',
+                                color: colors.textSecondary,
+                                maxLines: null,
+                              );
+                            }
                             return Column(
                               crossAxisAlignment: .start,
                               children: [

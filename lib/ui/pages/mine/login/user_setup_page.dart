@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_english_reader/model/riverpods/app_config.dart';
-import 'package:flutter_english_reader/services/db_manager.dart';
-import 'package:flutter_english_reader/services/local_auth_service.dart';
+import 'package:flutter_english_reader/services/reader_auth_service.dart';
 import 'package:flutter_english_reader/utils/colors.dart';
 import 'login_form.dart';
 
@@ -32,13 +31,12 @@ class _UserSetupPageState extends ConsumerState<UserSetupPage> {
     setState(() => _busy = true);
     try {
       if (widget.isRegistered) {
-        final user = await DBManager.instance.loginUser(
+        await ReaderAuthService.instance.login(
           email: widget.email,
           password: _password.text,
         );
-        await LocalAuthService.createSession(user);
       } else {
-        await LocalAuthService.register(
+        await ReaderAuthService.instance.register(
           email: widget.email,
           name: _name.text.trim(),
           password: _password.text,

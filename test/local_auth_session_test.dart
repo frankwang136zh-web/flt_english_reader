@@ -1,37 +1,64 @@
 import 'dart:convert';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_english_reader/services/local_auth_service.dart';
+
+import 'package:flutter_english_reader/services/reader_auth_service.dart';
 import 'package:flutter_english_reader/utils/common_storage.dart';
-import 'package:flutter_english_reader/model/models/user_model.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
   test(
-    'local session saves user and issues a new token on each login',
+    'email check and login persist the server session and logout clears it',
     () async {
       SharedPreferences.setMockInitialValues({});
       final storage = await CommonStorage.preInit();
-      final user = UserModel(
-        userId: 'user:test',
-        userName: 'Frank',
+      final client = MockClient((request) async {
+        expect(request.url.scheme, 'https');
+        final body = jsonDecode(request.body) as Map;
+        expect(body['email'], 'test@example.com');
+        final Object payload;
+        switch (request.url.path) {
+          case '/api/v1/auth/check-email':
+            payload = {'isRegistered': true};
+          case '/api/v1/auth/login':
+            expect(body['password'], 'example-pass');
+            payload = {
+              'token': 'server-token',
+              'expiresAt': DateTime.now()
+                  .add(const Duration(hours: 1))
+                  .millisecondsSinceEpoch,
+              'user': {
+                'userId': 'server-id',
+                'userName': 'Reader',
+                'email': body['email'],
+                'varified': false,
+              },
+            };
+          default:
+            throw StateError('Unexpected path');
+        }
+        return http.Response(
+          jsonEncode(payload),
+          200,
+          headers: {'Content-Type': 'application/json; charset=utf-8'},
+        );
+      });
+      addTearDown(client.close);
+      final service = ReaderAuthService(client: client);
+      expect(await service.isRegistered('test@example.com'), isTrue);
+      final user = await service.login(
         email: 'test@example.com',
-        varified: false,
+        password: 'example-pass',
       );
-      await LocalAuthService.createSession(user);
-      final first = LocalAuthService.token;
-      expect(first, startsWith('local_'));
-      expect(jsonDecode(storage.loginUser()!)['userId'], user.userId);
+      expect(ReaderAuthService.token, 'server-token');
       expect(storage.currentOwnerId(), user.userId);
-      await LocalAuthService.createSession(user);
-      expect(LocalAuthService.token, isNot(first));
-      final session = jsonDecode(storage.get<String>('local_auth_session')!);
-      expect(session['user']['email'], user.email);
-      expect(session.containsKey('password'), isFalse);
-      await LocalAuthService.logout();
-      expect(LocalAuthService.token, isNull);
-      expect(storage.get<String>('local_auth_session'), isNull);
-      expect(storage.loginUser(), isNull);
+      await ReaderAuthService.restore();
+      expect(ReaderAuthService.token, 'server-token');
+      await ReaderAuthService.logout();
+      expect(ReaderAuthService.token, isNull);
       expect(storage.currentOwnerId(), 'guest:local');
     },
   );
